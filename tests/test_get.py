@@ -160,3 +160,15 @@ def test_script_reads_nothing_from_stdin_when_piped(tmp_path):
                          timeout=60)
     assert out.returncode == 0, out.stderr
     assert "Done." in out.stdout
+
+
+def test_failed_sudo_stops_with_a_clear_message(tmp_path):
+    pc = Computer(tmp_path)
+    pc.present("perl", "xz")
+    pc.tool("sudo", f'echo "sudo $*" >> "{pc.log}"; echo "sudo: a password is required" >&2; exit 1')
+    pc.tool("apt-get", f'echo "apt-get $*" >> "{pc.log}"')
+    out = pc.run()
+    assert out.returncode != 0
+    assert "Could not install" in out.stderr and "sudo" in out.stderr
+    assert "still missing" not in out.stderr
+    assert sum(c.startswith("sudo") for c in pc.calls()) == 1  # stops at the first failure

@@ -39,15 +39,16 @@ install_basics_linux() {
   for tool in git curl xz perl; do have "$tool" || missing="$missing $tool"; done
   [ -z "$missing" ] && return 0
   say "Installing:$missing (your password may be asked once)"
+  hint="Could not install$missing with sudo (wrong password, or no admin rights?). Ask your IT support to install them, then run this again."
   if have apt-get; then
-    as_root apt-get update -qq </dev/null
-    as_root env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq git curl xz-utils perl ca-certificates </dev/null
+    as_root apt-get update -qq </dev/null || fail "$hint"
+    as_root env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq git curl xz-utils perl ca-certificates </dev/null || fail "$hint"
   elif have dnf; then
-    as_root dnf install -y -q git curl xz perl ca-certificates </dev/null
+    as_root dnf install -y -q git curl xz perl ca-certificates </dev/null || fail "$hint"
   elif have pacman; then
-    as_root pacman -S --needed --noconfirm git curl xz perl ca-certificates </dev/null
+    as_root pacman -S --needed --noconfirm git curl xz perl ca-certificates </dev/null || fail "$hint"
   elif have zypper; then
-    as_root zypper --non-interactive install git curl xz perl ca-certificates </dev/null
+    as_root zypper --non-interactive install git curl xz perl ca-certificates </dev/null || fail "$hint"
   else
     fail "Please install these with your package manager, then run this again:$missing"
   fi
