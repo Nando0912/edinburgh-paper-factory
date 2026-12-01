@@ -128,7 +128,6 @@ case "$cmd" in
     tailscale serve --yes --https="$SERVE_PORT" off
     ;;
   tools)
-    shift
     exec sh "$ROOT/bin/install-tools.sh" "$@"
     ;;
   check)

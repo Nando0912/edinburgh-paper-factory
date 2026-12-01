@@ -19,7 +19,7 @@ UV_VERSION=0.13.10
 NODE_VERSION=22.23.5
 TINYTEX_VERSION=2026.12
 # Installed into TinyTeX after unpacking: what the six venue kits and typical papers need.
-TEX_PACKAGES="units microtype caption enumitem currfile backref cleveref grfext upquote threeparttable
+TEX_PACKAGES="environ eso-pic silence lineno sttools units microtype caption enumitem currfile backref cleveref grfext upquote threeparttable
 appendix wrapfig multirow jknapltx ncctools algorithms algorithmicx listings mathtools makecell colortbl
 siunitx adjustbox collectbox pgf pgfplots soul ulem fancyhdr newtx fontaxes kastrup xstring placeins"
 
@@ -146,19 +146,32 @@ ensure_node() {
   install_from node "$dest"
 }
 
+latex_packages() { # the package list on one line: the content of the .complete marker
+  # shellcheck disable=SC2086 # split the list into words
+  printf '%s\n' "$(echo $TEX_PACKAGES)"
+}
+
+add_tex_packages() { # add_tex_packages <tinytex-dir>
+  bindir=$(find "$1/bin" -mindepth 1 -maxdepth 1 -type d | head -n 1)
+  log "LaTeX: adding the packages the venue templates use"
+  # shellcheck disable=SC2086 # the package list is meant to split
+  if ! "$bindir/tlmgr" install $TEX_PACKAGES </dev/null >"$1/packages.log" 2>&1; then
+    warn "some LaTeX packages did not install (see $1/packages.log); papers may still compile."
+  fi
+  latex_packages >"$1/.complete"
+}
+
 ensure_latex() {
   dest="$TOOLS/tinytex-$TINYTEX_VERSION"
-  if [ -f "$dest/.complete" ]; then return 0; fi
+  if [ -f "$dest/.complete" ]; then
+    # Already installed: only add packages when this release's list changed.
+    [ "$(cat "$dest/.complete")" = "$(latex_packages)" ] || add_tex_packages "$dest"
+    return 0
+  fi
   have perl || die "Perl is needed for LaTeX (Linux: sudo apt install perl; it ships with macOS)."
   log "LaTeX (TinyTeX $TINYTEX_VERSION): downloading, about 55 MB"
   install_from tinytex "$dest"
-  bindir=$(find "$dest/bin" -mindepth 1 -maxdepth 1 -type d | head -n 1)
-  log "LaTeX: adding the packages the venue templates use"
-  # shellcheck disable=SC2086 # the package list is meant to split
-  if ! "$bindir/tlmgr" install $TEX_PACKAGES </dev/null >"$dest/packages.log" 2>&1; then
-    warn "some LaTeX packages did not install (see $dest/packages.log); papers may still compile."
-  fi
-  : >"$dest/.complete"
+  add_tex_packages "$dest"
 }
 
 status() {

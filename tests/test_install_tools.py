@@ -180,3 +180,43 @@ def test_old_system_node_is_reported_as_not_ok(tmp_path, monkeypatch):
     monkeypatch.setenv("PATH", str(sysbin))
     node = next(r for r in tools.report() if r["name"] == "Node.js 22.19+")
     assert not node["ok"] and "20.1.0" in node["detail"] and node["source"] == "your own"
+
+
+def test_paper_factory_tools_status_only_reports(tmp_path, bindir):
+    """`paper-factory tools --status` must pass --status through, not start an install."""
+    calls = tmp_path / "downloads.log"
+    fake(bindir, "curl", f'echo "$*" >> "{calls}"; exit 1\n')
+    out = subprocess.run(["sh", str(ROOT / "bin" / "paper-factory"), "tools", "--status"], capture_output=True,
+                         text=True, env={"PATH": f"{bindir}:/usr/bin:/bin", "HOME": str(tmp_path),
+                                         "PF_TOOLS_HOME": str(tmp_path / "t" / "edinburgh-paper-factory" / "tools")})
+    assert out.returncode == 0, out.stderr
+    assert out.stdout.count("missing") == 3 and not calls.exists()
+
+
+def test_latex_package_list_has_what_the_venue_kits_load():
+    """Seen missing on a clean Ubuntu: NeurIPS needs environ; ICLR eso-pic; CVPR silence; ACL lineno; Nature sttools."""
+    text = SCRIPT.read_text()
+    listed = set(re.search(r'TEX_PACKAGES="([^"]*)"', text, re.S).group(1).split())
+    assert {"environ", "eso-pic", "silence", "lineno", "sttools"} <= listed
+
+
+def test_changed_package_list_updates_an_existing_latex_without_redownloading(tmp_path, bindir):
+    tools_home = tmp_path / "data" / "edinburgh-paper-factory" / "tools"
+    tex = tools_home / f"tinytex-{tools.versions()['tinytex']}"
+    (tex / "bin" / "x86_64-linux").mkdir(parents=True)
+    log = tmp_path / "tlmgr.log"
+    tlmgr = tex / "bin" / "x86_64-linux" / "tlmgr"
+    tlmgr.write_text(f'#!/bin/sh\necho "$*" >> "{log}"\n')
+    tlmgr.chmod(0o755)
+    (tex / ".complete").write_text("units microtype\n")  # an install made with an older list
+    calls = tmp_path / "downloads.log"
+    fake(bindir, "curl", f'echo "$*" >> "{calls}"; exit 1\n')
+    fake(bindir, "perl", "exit 0\n")
+    out = lib(tmp_path, "ensure_latex", bindir)
+    assert out.returncode == 0, out.stderr
+    assert not calls.exists()  # no re-download
+    assert "environ" in log.read_text()
+    assert "environ" in (tex / ".complete").read_text()
+    log.unlink()
+    assert lib(tmp_path, "ensure_latex", bindir).returncode == 0
+    assert not log.exists()  # same list: nothing to do
