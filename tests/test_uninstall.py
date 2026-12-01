@@ -115,3 +115,63 @@ def test_unrelated_process_with_a_reused_pid_is_not_killed(home):
         assert other.poll() is None  # still running: its command line is not the Paper Factory UI
     finally:
         other.kill()
+
+
+def test_app_that_ignores_the_stop_signal_is_forced_to_stop(home):
+    ui = subprocess.Popen(["python3", "-c", "import signal, time; signal.signal(signal.SIGTERM, signal.SIG_IGN); "
+                           "time.sleep(60)", "-m streamlit run app/ui.py"])
+    try:
+        import time
+        time.sleep(0.3)
+        (home.state / "ui.pid").write_text(str(ui.pid))
+        assert home.run("--yes").returncode == 0
+        assert ui.wait(timeout=15) is not None
+    finally:
+        ui.kill()
+
+
+def herdr_copy(home: Home, layout: str) -> Path:
+    """A copy of the plugin's scripts where Herdr installs it."""
+    import shutil
+    root = home.home / ".config/herdr/plugins" / layout
+    (root / "bin").mkdir(parents=True)
+    for name in ("paper-factory", "uninstall.sh", "install-tools.sh", "tools-env.sh"):
+        shutil.copy(ROOT / "bin" / name, root / "bin" / name)
+    (root / ".venv").mkdir()
+    return root
+
+
+@pytest.mark.parametrize("layout,top", [
+    ("github-installations/edinburgh-paper-factory-95/2326-0/checkout", "github-installations/edinburgh-paper-factory-95"),
+    ("github/edinburgh-paper-factory-95", "github/edinburgh-paper-factory-95"),
+])
+def test_folder_herdr_leaves_behind_is_removed_after_a_confirmed_uninstall(home, layout, top):
+    """Herdr 0.9.5 `plugin uninstall` unregisters the plugin but leaves its folder (with a 1.1 GB venv)."""
+    root = herdr_copy(home, layout)
+    env = {"PATH": f"{home.bin}:/usr/bin:/bin", "HOME": str(home.home), "HERDR_APP_HOME": str(home.app_home)}
+    out = subprocess.run(["sh", str(root / "bin" / "paper-factory"), "uninstall", "--yes"], capture_output=True,
+                         text=True, env=env, timeout=60)
+    assert out.returncode == 0, out.stderr
+    assert not (home.home / ".config/herdr/plugins" / top).exists()
+    assert (home.papers / "output" / "final_paper.pdf").exists()
+
+
+def test_folder_is_kept_when_herdr_still_lists_the_plugin(home):
+    root = herdr_copy(home, "github/edinburgh-paper-factory-95")
+    home.fake("herdr", f'''echo "herdr $*" >> "{home.log}"
+case "$1 $2" in
+  "plugin config-dir") echo "{home.config}" ;;
+  "plugin uninstall") echo "error: busy" >&2; exit 1 ;;
+  "plugin list") echo "1 plugin installed:"; echo "- edinburgh-paper-factory (Edinburgh Paper Factory) enabled" ;;
+esac''')
+    env = {"PATH": f"{home.bin}:/usr/bin:/bin", "HOME": str(home.home), "HERDR_APP_HOME": str(home.app_home)}
+    subprocess.run(["sh", str(root / "bin" / "paper-factory"), "uninstall", "--yes"], capture_output=True,
+                   text=True, env=env, timeout=60)
+    assert root.exists()
+
+
+def test_a_folder_outside_herdrs_plugins_is_never_deleted(home):
+    """A copy the user cloned (like a development checkout) is not Herdr's to delete, nor ours."""
+    out = home.run("--yes")
+    assert out.returncode == 0
+    assert ROOT.exists() and (ROOT / "bin" / "uninstall.sh").exists()

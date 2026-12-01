@@ -68,7 +68,11 @@ if [ -f "$STATE/ui.pid" ]; then
     '' | *[!0-9]*) ;;
     *)
       if ps -p "$pid" -o args= 2>/dev/null | grep -q 'streamlit run .*app/ui.py'; then
-        kill "$pid" 2>/dev/null && say "Stopped the app"
+        kill "$pid" 2>/dev/null || true
+        i=0
+        while [ $i -lt 10 ] && kill -0 "$pid" 2>/dev/null; do sleep 0.5; i=$((i + 1)); done
+        kill -9 "$pid" 2>/dev/null || true  # it ignored the polite stop
+        say "Stopped the app"
       fi
       ;;
   esac
@@ -108,15 +112,34 @@ if [ "$all" = 1 ]; then
   esac
 fi
 
-# 6. The plugin itself, last (Herdr deletes its own copy of this folder).
+# 6. The plugin itself, last. Herdr 0.9.5 unregisters it but leaves its folder (and the 1.1 GB
+#    Python environment), so once Herdr no longer lists the plugin we delete Herdr's install folder.
+#    Only a folder inside Herdr's own plugins/github* folders is ever deleted.
+leftover=""
+case "$ROOT" in
+  */herdr/plugins/github-installations/"$PLUGIN_ID"-*/* | */herdr/plugins/github/"$PLUGIN_ID"-*)
+    base=${ROOT%%/herdr/plugins/github*}/herdr/plugins
+    rest=${ROOT#"$base"/}         # github-installations/<id>-<hash>/... or github/<id>-<hash>
+    kind=${rest%%/*}
+    name=${rest#"$kind"/}; name=${name%%/*}
+    leftover="$base/$kind/$name"
+    ;;
+esac
 if [ -n "$HERDR" ] && "$HERDR" plugin uninstall "$PLUGIN_ID" </dev/null; then
   say "Removed the plugin from Herdr"
+  if [ -n "$leftover" ] && "$HERDR" plugin list </dev/null 2>/dev/null | grep -q "$PLUGIN_ID"; then
+    say "Herdr still lists the plugin: keeping $leftover"
+    leftover=""
+  fi
 else
-  say "Herdr did not list the plugin. If this is a copy you cloned yourself, delete $ROOT by hand."
+  leftover=""
+  say "Herdr did not remove the plugin. If this is a copy you cloned yourself, delete $ROOT by hand."
 fi
 
 echo
 echo "Done. Kept: your papers in $PAPERS"
 [ "$all" = 1 ] || echo "      your saved keys in $CONFIG"
 [ -d "$HOME/.gentle-shell" ] && echo "      Gentle Shell in ~/.gentle-shell (shared with other tools; remove it yourself if unused)"
+# Last command: this script lives inside that folder.
+[ -n "$leftover" ] && [ -d "$leftover" ] && exec rm -rf "$leftover"
 exit 0
