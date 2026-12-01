@@ -49,3 +49,60 @@ def with_tools(env: dict[str, str]) -> dict[str, str]:
 
 def activate() -> None:
     os.environ["PATH"] = with_tools(dict(os.environ))["PATH"]
+
+
+# ------------------------------------------------------------------ "Check my computer"
+
+INSTALL_TOOLS = "sh bin/paper-factory tools"
+
+
+def _which(name: str) -> str | None:
+    import shutil
+    return shutil.which(name, path=with_tools(dict(os.environ))["PATH"])
+
+
+def _source(path: str | None) -> str:
+    if not path:
+        return ""
+    return "bundled" if Path(path).resolve().is_relative_to(tools_home().resolve()) else "your own"
+
+
+def _node_version(path: str) -> tuple[int, int, str]:
+    import subprocess
+    try:
+        out = subprocess.run([path, "--version"], capture_output=True, text=True, timeout=10).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return 0, 0, "?"
+    m = re.match(r"v?(\d+)\.(\d+)", out)
+    return (int(m.group(1)), int(m.group(2)), out.lstrip("v")) if m else (0, 0, out or "?")
+
+
+def report() -> list[dict]:
+    """One row per tool: name, ok, detail, source (bundled / your own) and the command that fixes it."""
+    from app import llm
+
+    rows = []
+
+    def row(name: str, path: str | None, fix: str, ok: bool | None = None, detail: str | None = None) -> None:
+        rows.append({"name": name, "ok": bool(path) if ok is None else ok,
+                     "detail": detail or path or "not found", "source": _source(path), "fix": fix})
+
+    row("git", _which("git"), "Linux: sudo apt install git · Mac: xcode-select --install")
+    herdr = _which("herdr") or next((str(p) for p in [Path.home() / ".local" / "bin" / "herdr"] if p.exists()), None)
+    row("Herdr", herdr, "curl -fsSL https://herdr.dev/install.sh | sh")
+    venv = SCRIPT.parent.parent / ".venv" / "bin" / "python"
+    row("Python environment", str(venv) if venv.exists() else None, "sh install.sh")
+    node = _which("node")
+    if node:
+        major, minor, text = _node_version(node)
+        row("Node.js 22.19+", node, INSTALL_TOOLS, ok=(major, minor) >= (22, 19), detail=f"{text} ({node})")
+    else:
+        row("Node.js 22.19+", None, INSTALL_TOOLS)
+    row("Gentle Shell", llm.gentle_shell_exe(), "sh install.sh (needs Node.js)")
+    row("LaTeX (latexmk)", _which("latexmk"), INSTALL_TOOLS)
+    try:
+        import pypdfium2  # noqa: F401
+        row("PDF previews", "pypdfium2", "sh install.sh", ok=True, detail="pypdfium2")
+    except ImportError:
+        row("PDF previews", None, "sh install.sh")
+    return rows

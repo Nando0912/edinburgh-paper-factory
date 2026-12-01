@@ -60,7 +60,10 @@ def test_release_tag_matches_the_plugin_version():
     version = re.search(r'^version = "([^"]+)"', (ROOT / "herdr-plugin.toml").read_text(), re.M).group(1)
     release = re.search(r"^RELEASE=(\S+)$", GET.read_text(), re.M).group(1)
     assert release == f"v{version}"
-    assert f"/{release}/get.sh" in GET.read_text()  # the documented one-liner points at the same tag
+    for doc in (GET, ROOT / "README.md", ROOT / "app" / "ui.py"):  # every documented one-liner
+        text = doc.read_text()
+        assert f"/{release}/get.sh" in text, doc
+        assert not re.search(r"/v\d+\.\d+\.\d+/get\.sh", text.replace(f"/{release}/get.sh", "")), doc
 
 
 def test_everything_present_only_installs_the_plugin_at_the_release(tmp_path):

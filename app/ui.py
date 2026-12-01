@@ -10,6 +10,7 @@ Run: ``streamlit run app/ui.py --server.port 8501`` (``bin/paper-factory ui`` do
 from __future__ import annotations
 
 import io
+import subprocess
 import sys
 import zipfile
 from pathlib import Path
@@ -588,22 +589,18 @@ def settings_page() -> None:
 HELP = """
 ## How to install
 
-You need, once per computer:
-
-- **Herdr** (the app that hosts the Paper Factory)
-- **uv** or **Python 3.11**
-- **git**
-- **Node.js 22.19 or newer** (for Gentle Shell, which runs the connectors)
-- **TeX Live** (Linux/Windows) or **MacTeX** (Mac), including `latexmk`, to build the PDF
-- **poppler** (for page previews)
-
-Then install the plugin from a terminal:
+Paste this into a terminal (Linux or Mac):
 
 ```
-herdr plugin install Nando0912/edinburgh-paper-factory
+curl -fsSL https://raw.githubusercontent.com/Nando0912/edinburgh-paper-factory/v0.2.0/get.sh | sh
 ```
 
-Open the Paper Factory UI from Herdr, or run `sh bin/paper-factory ui --open` in the plugin folder.
+On Ubuntu without `curl`, use `wget -qO- <same address> | sh`. It installs git and Herdr if needed, then
+this plugin; the plugin brings its own Python, Node.js and LaTeX. The first install downloads about
+1.7 GB and takes 5-10 minutes, so do it before the seminar. **Check my computer** above shows what is
+installed.
+
+Then open the Paper Factory UI from Herdr, or run `sh bin/paper-factory ui --open` in the plugin folder.
 
 ## How to set up
 
@@ -624,8 +621,59 @@ A green tick means a step is done. You can come back and redo any step.
 """
 
 
+def tools_log() -> Path:
+    return config.config_dir() / "tools-install.log"
+
+
+def start_tools_install() -> None:
+    """Run bin/install-tools.sh in the background; the Help page shows its log."""
+    log = tools_log()
+    log.parent.mkdir(parents=True, exist_ok=True)
+    with log.open("wb") as fh:
+        proc = subprocess.Popen(["sh", str(tools.SCRIPT)], stdout=fh, stderr=subprocess.STDOUT,
+                                stdin=subprocess.DEVNULL, start_new_session=True)
+    st.session_state["tools_install_pid"] = proc.pid
+    st.session_state["tools_install_proc"] = proc
+
+
+@st.fragment(run_every=3)
+def tools_install_progress() -> None:
+    proc = st.session_state.get("tools_install_proc")
+    if proc is None:
+        return
+    lines = [ln for ln in tools_log().read_text(errors="ignore").splitlines() if ln.startswith(("==>", "warning", "error"))]
+    if proc.poll() is None:
+        st.info("Installing tools... " + (lines[-1].removeprefix("==> ") if lines else "starting"))
+    else:
+        st.session_state.pop("tools_install_proc", None)
+        (st.success if proc.returncode == 0 else st.error)(
+            "Tools installed. Press Refresh check." if proc.returncode == 0 else "The install stopped: " +
+            (lines[-1] if lines else "see the technical log"))
+    with st.expander("Technical log"):
+        st.text("\n".join(lines[-20:]) or "(empty)")
+
+
+def check_computer() -> None:
+    st.subheader("Check my computer")
+    if st.button("Refresh check", key="refresh-tools") or "tools_report" not in st.session_state:
+        st.session_state["tools_report"] = tools.report()
+    rows = st.session_state["tools_report"]
+    for r in rows:
+        col1, col2, col3 = st.columns([2, 4, 4])
+        col1.markdown(("✅ " if r["ok"] else "❌ ") + f"**{r['name']}**")
+        col2.caption(r["detail"] + (f" · {r['source']}" if r["source"] else ""))
+        if not r["ok"]:
+            col3.code(r["fix"], language="bash")
+    fixable = [r for r in rows if not r["ok"] and r["fix"] == tools.INSTALL_TOOLS]
+    if fixable and st.button("Install missing tools", type="primary", key="install-tools",
+                             disabled="tools_install_proc" in st.session_state):
+        start_tools_install()
+    tools_install_progress()
+
+
 def help_page() -> None:
     st.header("Help")
+    check_computer()
     st.markdown(HELP)
 
 

@@ -153,3 +153,30 @@ def test_failed_optional_download_warns_but_uv_failure_stops(tmp_path, bindir):
     (bindir / "uv").unlink()
     out = subprocess.run(["sh", str(SCRIPT)], capture_output=True, text=True, env=env)
     assert out.returncode != 0 and "could not download uv" in out.stderr
+
+
+def test_report_says_where_each_tool_comes_from_and_how_to_fix_it(tmp_path, monkeypatch):
+    home = tmp_path / "tools"
+    dirs = make_tools(home, latex_complete=False)
+    (dirs["node"] / "node").write_text("#!/bin/sh\necho v22.23.5\n")
+    (dirs["node"] / "node").chmod(0o755)
+    monkeypatch.setenv("PF_TOOLS_HOME", str(home))
+    monkeypatch.setenv("PATH", str(tmp_path / "empty"))
+    rows = {r["name"]: r for r in tools.report()}
+    assert rows["Node.js 22.19+"]["ok"] and rows["Node.js 22.19+"]["source"] == "bundled"
+    latex = rows["LaTeX (latexmk)"]
+    assert not latex["ok"] and "paper-factory tools" in latex["fix"]
+    assert not rows["git"]["ok"] and "git" in rows["git"]["fix"]
+    assert set(rows) >= {"git", "Herdr", "Python environment", "Node.js 22.19+", "Gentle Shell",
+                         "LaTeX (latexmk)", "PDF previews"}
+
+
+def test_old_system_node_is_reported_as_not_ok(tmp_path, monkeypatch):
+    sysbin = tmp_path / "sys"
+    sysbin.mkdir()
+    (sysbin / "node").write_text("#!/bin/sh\necho v20.1.0\n")
+    (sysbin / "node").chmod(0o755)
+    monkeypatch.setenv("PF_TOOLS_HOME", str(tmp_path / "none"))
+    monkeypatch.setenv("PATH", str(sysbin))
+    node = next(r for r in tools.report() if r["name"] == "Node.js 22.19+")
+    assert not node["ok"] and "20.1.0" in node["detail"] and node["source"] == "your own"

@@ -6,28 +6,34 @@ Turn your research results into a draft paper. You upload your result files, des
 
 ### Before the seminar (once)
 
-Install these, then request your own **ELM API key** inside ELM. Note the API base URL shown with it.
+Request your own **ELM API key** inside ELM, and note the API base URL shown with it. That's the only thing to prepare: the installer below brings everything else.
 
-| Tool | Why | Get it |
-|---|---|---|
-| Herdr | Runs the plugin and its layout | <https://herdr.dev> |
-| `git` | Downloads PaperOrchestra | <https://git-scm.com/downloads> |
-| `uv` | Creates the Python 3.11 environment | <https://docs.astral.sh/uv/getting-started/installation/> |
-| Node.js 22.19+ | Gentle Shell (ELM and the Miro/FigureLabs connectors) | <https://nodejs.org> |
-| TeX Live (`texlive-full`) or MacTeX | Builds the PDF | your package manager / <https://tug.org/mactex/> |
-| `poppler-utils` | PDF page previews (`pdftoppm`) | your package manager |
+### 1. Install (Linux or Mac)
 
-### 1. Install
+Paste this into a terminal:
 
 ```sh
-herdr plugin install Nando0912/edinburgh-paper-factory
+curl -fsSL https://raw.githubusercontent.com/Nando0912/edinburgh-paper-factory/v0.2.0/get.sh | sh
 ```
 
-Confirm the build step when Herdr asks. It installs everything else for you:
-- PaperOrchestra, pinned to a tested version
-- Gentle Shell, inside the plugin folder (no admin rights needed)
-- the converters for your files
-- the Herdr desktop layout
+On Ubuntu, which ships without `curl`: `wget -qO- https://raw.githubusercontent.com/Nando0912/edinburgh-paper-factory/v0.2.0/get.sh | sh`
+
+It installs only what is missing:
+
+| Step | What | Admin password? |
+|---|---|---|
+| 1 | git, curl, xz, perl (Linux: your package manager · Mac: Apple's Command Line Tools) | Linux: yes, once |
+| 2 | Herdr and the Herdr desktop app (their official installers) | no |
+| 3 | This plugin, pinned to the release | no |
+| 4 | The plugin's own tools: Python 3.11 (via uv), Node.js 22, LaTeX (TinyTeX), Gentle Shell, PaperOrchestra | no |
+
+**Size and time:** about 1.7 GB on first install (Python packages 1.2 GB, Node.js 200 MB, LaTeX 240 MB), 5-10 minutes. Do it at home, not on the seminar Wi-Fi. Herdr shows no progress during the plugin build: just wait.
+
+**Where things go:** Herdr in `~/.local/bin`; the plugin under `~/.config/herdr/plugins/`; the bundled tools in `~/.local/share/edinburgh-paper-factory/tools/` (kept across plugin updates, so updates are quick). Remove the tools with `sh bin/paper-factory tools --uninstall`.
+
+Already have Herdr? `herdr plugin install Nando0912/edinburgh-paper-factory --ref v0.2.0` does steps 3-4.
+
+In the app, **Help > Check my computer** shows what is installed, and can install missing tools.
 
 ### 2. Set up
 
@@ -184,10 +190,10 @@ sh bin/paper-factory desktop-bundle --machine pc  # layout + mod for another com
 | Editor: "This change would delete a locked item" | Press Undo: citations, equations and figures can't be deleted from the editor. |
 | OpenAlex "refused the request" | Add a free `OPENALEX_API_KEY` from openalex.org/settings/api. |
 | IEEE guidelines URL fails | ieee.org blocks automated fetches. Paste your conference's instructions under **3. Choose your venue > Other venue**. |
-| "LaTeX compilation failed: ! …" | Install `texlive-full`. The error lines name the missing package or macro. |
+| "LaTeX compilation failed: ! …" | The error lines name the missing package or macro. Add a package with `~/.local/share/edinburgh-paper-factory/tools/tinytex-*/bin/*/tlmgr install <name>`. |
 | Board stays empty | Run `sh bin/paper-factory desktop`. In Herdr, run `herdr-app check ~/.config/herdr-app/mods/paper-factory`. |
-| No PDF preview | Install `poppler-utils` (`pdftoppm`). |
-| "File `inconsolata.sty` / `algorithm.sty` not found" | Partial TeX install (ACL and Nature kits need them): install `texlive-full`. |
+| No PDF preview | Run `sh install.sh` again (previews use the `pypdfium2` Python package). |
+| Help > Check my computer shows ❌ LaTeX or Node.js | Press **Install missing tools**, or run `sh bin/paper-factory tools`. |
 
 ## Development
 

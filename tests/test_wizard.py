@@ -288,7 +288,8 @@ def test_help_page_explains_install_setup_and_use(tmp_path, cfg):
     body = texts(at)
     for heading in ("How to install", "How to set up", "How to use"):
         assert heading in body
-    assert "herdr plugin install" in body and "Node.js 22.19" in body
+    assert "raw.githubusercontent.com/Nando0912/edinburgh-paper-factory/v0.2.0/get.sh | sh" in body
+    assert "wget -qO-" in body  # Ubuntu ships without curl
 
 
 def test_stopped_run_does_not_show_working(tmp_path, cfg, monkeypatch):
@@ -311,3 +312,16 @@ def test_technical_log_never_shows_saved_secrets(tmp_path, cfg, monkeypatch):
     at = open_app(tmp_path, cfg, {**ELM, "ELM_API_KEY": "SAVED-ELM-KEY"}, page="generate")
     shown = " ".join(c.value for c in at.code)
     assert "Traceback" in shown and "SAVED-ELM-KEY" not in shown
+
+
+def test_help_page_checks_the_computer_and_offers_to_install_missing_tools(tmp_path, cfg, monkeypatch):
+    from app import tools
+    rows = [{"name": "LaTeX (latexmk)", "ok": False, "detail": "not found", "source": "", "fix": "sh bin/paper-factory tools"},
+            {"name": "git", "ok": True, "detail": "/usr/bin/git", "source": "your own", "fix": ""}]
+    monkeypatch.setattr(tools, "report", lambda: rows)
+    at = open_app(tmp_path, cfg, ELM, page="help")
+    assert not at.exception, [e.message for e in at.exception]
+    text = texts(at)
+    assert "Check my computer" in text and "LaTeX (latexmk)" in text
+    assert "Install missing tools" in [b.label for b in at.button]
+    assert "get.sh | sh" in text  # Help shows the one-line installer
