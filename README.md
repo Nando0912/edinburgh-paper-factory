@@ -191,6 +191,8 @@ sh bin/paper-factory desktop-bundle --machine pc  # layout + mod for another com
 
 ## Development
 
+Branches: `main` is what students install (protected: changes arrive only through pull requests). Work happens on `dev` or on a branch from it, then a pull request `dev → main` releases it. Each release gets a tag (`v0.1.0`, ...), so a class can pin one: `herdr plugin install Nando0912/edinburgh-paper-factory --ref v0.1.0`.
+
 ```sh
 sh install.sh                                   # venv + vendor/paper-orchestra + dependencies
 uv pip install --python .venv/bin/python pytest
@@ -198,4 +200,4 @@ uv pip install --python .venv/bin/python pytest
 herdr plugin link "$PWD"    # local plugin (link skips the build step: run sh install.sh yourself)
 ```
 
-Licence: the app code is yours to choose. PaperOrchestra is Apache-2.0 and is cloned at install time, not redistributed.
+Licence: [MIT](LICENSE). PaperOrchestra is Apache-2.0 and is cloned at install time, not redistributed.
