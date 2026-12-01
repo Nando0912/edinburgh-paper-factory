@@ -96,15 +96,16 @@ unpack() {
   work="$2.tmp"
   rm -rf "$work"
   mkdir -p "$work"
+  # Explicit checks: callers run us as `(ensure_x) || warn`, where `set -e` is switched off.
   case "$1" in
-    *.tar.xz) tar -xJf "$1" -C "$work" ;;
-    *) tar -xzf "$1" -C "$work" ;;
+    *.tar.xz) tar -xJf "$1" -C "$work" || { rm -rf "$work"; die "could not unpack $1 (disk full?)"; } ;;
+    *) tar -xzf "$1" -C "$work" || { rm -rf "$work"; die "could not unpack $1 (disk full?)"; } ;;
   esac
   # Every archive here has a single top folder; keep its contents.
   inner=$(find "$work" -mindepth 1 -maxdepth 1 -type d | head -n 1)
   [ -n "$inner" ] || die "unexpected archive layout: $1"
   rm -rf "$2"
-  mv "$inner" "$2"
+  mv "$inner" "$2" || { rm -rf "$work" "$2"; die "could not move $2 into place"; }
   rm -rf "$work"
 }
 
@@ -155,10 +156,12 @@ add_tex_packages() { # add_tex_packages <tinytex-dir>
   bindir=$(find "$1/bin" -mindepth 1 -maxdepth 1 -type d | head -n 1)
   log "LaTeX: adding the packages the venue templates use"
   # shellcheck disable=SC2086 # the package list is meant to split
-  if ! "$bindir/tlmgr" install $TEX_PACKAGES </dev/null >"$1/packages.log" 2>&1; then
+  if "$bindir/tlmgr" install $TEX_PACKAGES </dev/null >"$1/packages.log" 2>&1; then
+    latex_packages >"$1/.complete"
+  else
     warn "some LaTeX packages did not install (see $1/packages.log); papers may still compile."
+    echo "packages incomplete: retry" >"$1/.complete"  # usable LaTeX; the next run retries the packages
   fi
-  latex_packages >"$1/.complete"
 }
 
 ensure_latex() {

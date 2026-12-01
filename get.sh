@@ -98,9 +98,9 @@ install_plugin() {
   config=$(printf '%s\n' "$out" | sed -n 's/^Config: //p' | tail -n 1)
   plugins_dir=${config%/config/*}
   [ -n "$config" ] && [ "$plugins_dir" != "$config" ] || plugins_dir="$HOME/.config/herdr/plugins"
-  # Herdr 0.9.5+ records each plugin's folder in plugins.json; older versions use plugins/github/<id>.
-  PLUGIN_DIR=$(grep -o '"plugin_root": *"[^"]*"' "${plugins_dir%/plugins}/plugins.json" 2>/dev/null \
-    | sed 's/.*: *"//; s/"$//' | grep 'edinburgh-paper-factory' | tail -n 1)
+  # Herdr 0.9.5+ reports the folder of exactly this plugin; 0.9.3 has no `plugin list` (search below).
+  PLUGIN_DIR=$("$HERDR" plugin list --plugin edinburgh-paper-factory --json </dev/null 2>/dev/null \
+    | grep -o '"plugin_root": *"[^"]*"' | head -n 1 | sed 's/.*: *"//; s/"$//')
   if [ -z "$PLUGIN_DIR" ] || [ ! -f "$PLUGIN_DIR/herdr-plugin.toml" ]; then
     plugin=$(find "$plugins_dir" -maxdepth 6 -type f -name herdr-plugin.toml \
       -path '*edinburgh-paper-factory*' 2>/dev/null | head -n 1)

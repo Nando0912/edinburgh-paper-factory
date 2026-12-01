@@ -174,20 +174,21 @@ def test_failed_sudo_stops_with_a_clear_message(tmp_path):
     assert sum(c.startswith("sudo") for c in pc.calls()) == 1  # stops at the first failure
 
 
-def test_herdr_095_layout_is_found_through_the_registry(tmp_path):
-    """Herdr 0.9.5 keeps plugins in github-installations/<id>/<n>/checkout and lists them in plugins.json."""
+def test_herdr_095_layout_is_found_through_plugin_list(tmp_path):
+    """Herdr 0.9.5 keeps plugins in github-installations/<id>/<n>/checkout; `plugin list --json` names it."""
     pc = Computer(tmp_path)
     pc.present("git", "curl", "xz", "perl")
     root = pc.home / ".config/herdr/plugins/github-installations/edinburgh-paper-factory-95/2326-0/checkout"
-    registry = pc.home / ".config/herdr/plugins.json"
+    dev_copy = pc.home / "Documents/edinburgh-paper-factory"  # a second, unrelated copy must not win
     pc.tool("herdr", f'''echo "herdr $*" >> "{pc.log}"
-case "$1" in
-  --version) echo "herdr 0.9.5" ;;
-  plugin) mkdir -p "{root}/.venv/bin" "{pc.home}/.config/herdr/plugins/config/edinburgh-paper-factory"
-          touch "{root}/herdr-plugin.toml" "{root}/.venv/bin/python" && chmod +x "{root}/.venv/bin/python"
-          printf '[{{"plugin_id": "edinburgh-paper-factory", "plugin_root": "{root}", "enabled": true}}]' > "{registry}"
+case "$1 $2" in
+  "--version "*) echo "herdr 0.9.5" ;;
+  "plugin list") printf '{{"result":{{"plugins":[{{"id":"edinburgh-paper-factory","plugin_root":"{root}"}}]}}}}' ;;
+  "plugin install") mkdir -p "{root}/.venv/bin" "{dev_copy}" && touch "{root}/herdr-plugin.toml" "{dev_copy}/herdr-plugin.toml"
+          touch "{root}/.venv/bin/python" && chmod +x "{root}/.venv/bin/python"
           echo "Config: {pc.home}/.config/herdr/plugins/config/edinburgh-paper-factory" ;;
 esac''')
     out = pc.run()
     assert out.returncode == 0, out.stderr
     assert f'sh "{root}/bin/paper-factory" ui --open' in out.stdout
+    assert "herdr plugin list --plugin edinburgh-paper-factory --json" in pc.calls()

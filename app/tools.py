@@ -102,7 +102,8 @@ def report() -> list[dict]:
     row("LaTeX (latexmk)", _which("latexmk"), INSTALL_TOOLS)
     try:
         import pypdfium2  # noqa: F401
-        row("PDF previews", "pypdfium2", "sh install.sh", ok=True, detail="pypdfium2")
+        rows.append({"name": "PDF previews", "ok": True, "detail": "pypdfium2", "source": "bundled",
+                     "fix": "sh install.sh"})
     except ImportError:
         row("PDF previews", None, "sh install.sh")
     return rows

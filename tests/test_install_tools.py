@@ -5,6 +5,8 @@ import re
 import subprocess
 from pathlib import Path
 
+import shutil
+
 import pytest
 
 from app import tools
@@ -220,3 +222,53 @@ def test_changed_package_list_updates_an_existing_latex_without_redownloading(tm
     log.unlink()
     assert lib(tmp_path, "ensure_latex", bindir).returncode == 0
     assert not log.exists()  # same list: nothing to do
+
+
+@pytest.mark.skipif(not Path("/usr/bin/bash").exists() and not Path("/bin/bash").exists(), reason="needs bash")
+def test_tools_command_works_where_sh_is_bash(tmp_path):
+    """macOS, Fedora, Arch: /bin/sh is bash, which keeps `VAR=x . file` exported after the call."""
+    shbin = tmp_path / "shbin"
+    shbin.mkdir()
+    (shbin / "sh").symlink_to(shutil.which("bash"))
+    env = {"PATH": f"{shbin}:/usr/bin:/bin", "HOME": str(tmp_path),
+           "PF_TOOLS_HOME": str(tmp_path / "t" / "edinburgh-paper-factory" / "tools"), "PF_ROOT": str(ROOT)}
+    out = subprocess.run([str(shbin / "sh"), str(ROOT / "bin" / "paper-factory"), "tools", "--status"],
+                         capture_output=True, text=True, env=env)
+    assert out.returncode == 0, out.stderr
+    assert out.stdout.count("missing") == 3
+    leak = subprocess.run([str(shbin / "sh"), "-c", f'. "{ROOT}/bin/tools-env.sh"; env'], capture_output=True,
+                          text=True, env=env)
+    assert "PF_TOOLS_LIB" not in leak.stdout
+
+
+def test_failed_unpack_never_marks_latex_complete(tmp_path, bindir):
+    """A failing tar (e.g. disk full) must not leave a half-unpacked TinyTeX that looks finished."""
+    payload = tmp_path / "pkg"
+    (payload / "TinyTeX" / "bin" / "x86_64-linux").mkdir(parents=True)
+    archive = tmp_path / "tt.tar.xz"
+    subprocess.run(["tar", "-cJf", str(archive), "-C", str(payload), "TinyTeX"], check=True)
+    sha = hashlib.sha256(archive.read_bytes()).hexdigest()
+    fake(bindir, "curl", f'while [ $# -gt 1 ]; do [ "$1" = -o ] && out=$2; shift; done; cp "{archive}" "$out"\n')
+    fake(bindir, "tar", f'{shutil.which("tar")} "$@"; echo "No space left on device" >&2; exit 2\n')
+    fake(bindir, "perl", "exit 0\n")
+    tools_dir = tmp_path / "data" / "edinburgh-paper-factory" / "tools"
+    out = lib(tmp_path, f'source_for() {{ echo "https://x.example/tt.tar.xz {sha}"; }}; '
+                        f'mkdir -p "$TOOLS"; (ensure_latex) || warn "LaTeX was not installed"', bindir)
+    assert "LaTeX was not installed" in out.stderr, out.stderr
+    tex = tools_dir / f"tinytex-{tools.versions()['tinytex']}"
+    assert not (tex / ".complete").exists()
+
+
+def test_failed_tex_packages_are_retried_next_time(tmp_path, bindir):
+    tools_home = tmp_path / "data" / "edinburgh-paper-factory" / "tools"
+    tex = tools_home / f"tinytex-{tools.versions()['tinytex']}"
+    (tex / "bin" / "x86_64-linux").mkdir(parents=True)
+    log = tmp_path / "tlmgr.log"
+    tlmgr = tex / "bin" / "x86_64-linux" / "tlmgr"
+    tlmgr.write_text(f'#!/bin/sh\necho run >> "{log}"\nexit 1\n')
+    tlmgr.chmod(0o755)
+    (tex / ".complete").write_text("old list\n")
+    assert lib(tmp_path, "ensure_latex", bindir).returncode == 0
+    assert (tex / ".complete").exists()  # LaTeX itself is usable
+    assert lib(tmp_path, "ensure_latex", bindir).returncode == 0
+    assert log.read_text().count("run") == 2  # the failed packages were tried again
