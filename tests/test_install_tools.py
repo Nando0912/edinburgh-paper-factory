@@ -1,0 +1,155 @@
+"""bin/install-tools.sh and app/tools.py: bundled uv, Node.js and TinyTeX without admin rights."""
+import hashlib
+import os
+import re
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from app import tools
+
+ROOT = Path(__file__).resolve().parents[1]
+SCRIPT = ROOT / "bin" / "install-tools.sh"
+
+
+def fake(bindir: Path, name: str, body: str) -> None:
+    p = bindir / name
+    p.write_text("#!/bin/sh\n" + body)
+    p.chmod(0o755)
+
+
+def lib(tmp_path: Path, snippet: str, extra_path: Path | None = None) -> subprocess.CompletedProcess:
+    """Source the script as a library and run one snippet against it."""
+    path = f"{extra_path}:/usr/bin:/bin" if extra_path else "/usr/bin:/bin"
+    env = {"PATH": path, "HOME": str(tmp_path), "PF_TOOLS_HOME": str(tmp_path / "data" / "edinburgh-paper-factory" / "tools"),
+           "PF_TOOLS_LIB": "1"}
+    return subprocess.run(["sh", "-c", f'. "{SCRIPT}"; {snippet}'], capture_output=True, text=True, env=env)
+
+
+@pytest.fixture
+def bindir(tmp_path):
+    d = tmp_path / "bin"
+    d.mkdir()
+    return d
+
+
+def test_every_platform_has_a_url_and_a_sha256_for_every_tool(tmp_path):
+    for tool in ("uv", "node", "tinytex"):
+        for plat in ("linux-x64", "linux-arm64", "mac-arm64", "mac-x64"):
+            out = lib(tmp_path, f"source_for {tool} {plat}")
+            assert out.returncode == 0, (tool, plat)
+            url, sha = out.stdout.split()
+            assert url.startswith("https://") and re.fullmatch(r"[0-9a-f]{64}", sha), (tool, plat)
+
+
+def test_download_with_wrong_checksum_is_refused_and_removed(tmp_path, bindir):
+    fake(bindir, "curl", 'while [ $# -gt 1 ]; do [ "$1" = -o ] && out=$2; shift; done; echo evil > "$out"\n')
+    dest = tmp_path / "file.tgz"
+    out = lib(tmp_path, f'fetch_verified https://x.example/a.tgz {"0" * 64} "{dest}"', bindir)
+    assert out.returncode != 0
+    assert "checksum mismatch" in out.stderr
+    assert not dest.exists() and not Path(str(dest) + ".partial").exists()
+
+
+def test_download_with_right_checksum_is_kept(tmp_path, bindir):
+    fake(bindir, "curl", 'while [ $# -gt 1 ]; do [ "$1" = -o ] && out=$2; shift; done; printf good > "$out"\n')
+    dest = tmp_path / "file.tgz"
+    sha = hashlib.sha256(b"good").hexdigest()
+    out = lib(tmp_path, f'fetch_verified https://x.example/a.tgz {sha} "{dest}"', bindir)
+    assert out.returncode == 0, out.stderr
+    assert dest.read_bytes() == b"good"
+
+
+def test_existing_uv_and_new_enough_node_are_reused_without_downloading(tmp_path, bindir):
+    calls = tmp_path / "downloads.log"
+    fake(bindir, "curl", f'echo "$*" >> "{calls}"; exit 1\n')
+    fake(bindir, "uv", "echo uv 0.9\n")
+    fake(bindir, "node", "echo v22.19.0\n")
+    out = lib(tmp_path, "ensure_uv && ensure_node", bindir)
+    assert out.returncode == 0, out.stderr
+    assert "using" in out.stdout and not calls.exists()
+
+
+def test_old_node_is_not_reused(tmp_path, bindir):
+    fake(bindir, "node", "echo v20.11.0\n")
+    assert lib(tmp_path, "node_ok", bindir).returncode != 0
+    fake(bindir, "node", "echo v23.1.0\n")
+    assert lib(tmp_path, "node_ok", bindir).returncode == 0
+
+
+def test_uninstall_refuses_a_folder_that_is_not_ours(tmp_path):
+    out = subprocess.run(["sh", str(SCRIPT), "--uninstall"], capture_output=True, text=True,
+                         env={"PATH": "/usr/bin:/bin", "HOME": str(tmp_path), "PF_TOOLS_HOME": str(tmp_path)})
+    assert out.returncode != 0 and "refusing" in out.stderr
+    assert tmp_path.exists()
+
+
+def make_tools(home: Path, *, latex_complete: bool = True) -> dict[str, Path]:
+    v = tools.versions()
+    uv = home / f"uv-{v['uv']}"
+    node = home / f"node-v{v['node']}" / "bin"
+    tex = home / f"tinytex-{v['tinytex']}" / "bin" / "x86_64-linux"
+    for d in (uv, node, tex):
+        d.mkdir(parents=True)
+    if latex_complete:
+        (home / f"tinytex-{v['tinytex']}" / ".complete").touch()
+    return {"uv": uv, "node": node, "latex": tex}
+
+
+def test_versions_come_from_the_install_script():
+    v = tools.versions()
+    text = SCRIPT.read_text()
+    for key, var in (("uv", "UV_VERSION"), ("node", "NODE_VERSION"), ("tinytex", "TINYTEX_VERSION")):
+        assert f"{var}={v[key]}" in text
+
+
+def test_path_puts_bundled_tools_first_and_skips_unfinished_latex(tmp_path, monkeypatch):
+    home = tmp_path / "tools"
+    dirs = make_tools(home, latex_complete=False)
+    monkeypatch.setenv("PF_TOOLS_HOME", str(home))
+    env = tools.with_tools({"PATH": "/usr/bin:/bin"})
+    parts = env["PATH"].split(os.pathsep)
+    assert parts[:2] == [str(dirs["uv"]), str(dirs["node"])]
+    assert str(dirs["latex"]) not in parts  # an interrupted TinyTeX install is not used
+    (home / f"tinytex-{tools.versions()['tinytex']}" / ".complete").touch()
+    assert str(dirs["latex"]) in tools.with_tools({"PATH": "/usr/bin"})["PATH"].split(os.pathsep)
+
+
+def test_activate_is_idempotent(tmp_path, monkeypatch):
+    home = tmp_path / "tools"
+    make_tools(home)
+    monkeypatch.setenv("PF_TOOLS_HOME", str(home))
+    monkeypatch.setenv("PATH", "/usr/bin:/bin")
+    tools.activate()
+    once = os.environ["PATH"]
+    tools.activate()
+    assert os.environ["PATH"] == once
+
+
+def test_tools_env_script_matches_the_python_helper(tmp_path, monkeypatch):
+    """bin/paper-factory (shell) and the app (Python) must see the same PATH."""
+    home = tmp_path / "tools"
+    make_tools(home)
+    out = subprocess.run(["sh", "-c", f'. "{ROOT}/bin/tools-env.sh"; printf %s "$PATH"'], capture_output=True,
+                         text=True, env={"PATH": "/usr/bin:/bin", "HOME": str(tmp_path), "PF_TOOLS_HOME": str(home),
+                                         "PF_ROOT": str(ROOT)})
+    monkeypatch.setenv("PF_TOOLS_HOME", str(home))
+    assert out.returncode == 0, out.stderr
+    assert out.stdout == tools.with_tools({"PATH": "/usr/bin:/bin"})["PATH"]
+
+
+def test_failed_optional_download_warns_but_uv_failure_stops(tmp_path, bindir):
+    """No network: uv must stop the install (no Python without it); Node/LaTeX only warn."""
+    fake(bindir, "curl", "exit 6\n")
+    fake(bindir, "uv", "echo uv\n")  # uv present → install continues past it
+    fake(bindir, "perl", "exit 0\n")
+    fake(bindir, "node", "echo v20.0.0\n")  # too old: shadows any system Node, forcing the download
+    env = {"PATH": f"{bindir}:/usr/bin:/bin", "HOME": str(tmp_path),
+           "PF_TOOLS_HOME": str(tmp_path / "x" / "edinburgh-paper-factory" / "tools")}
+    out = subprocess.run(["sh", str(SCRIPT)], capture_output=True, text=True, env=env)
+    assert out.returncode == 0, out.stderr
+    assert "Node.js was not installed" in out.stderr and "LaTeX was not installed" in out.stderr
+    (bindir / "uv").unlink()
+    out = subprocess.run(["sh", str(SCRIPT)], capture_output=True, text=True, env=env)
+    assert out.returncode != 0 and "could not download uv" in out.stderr

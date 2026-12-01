@@ -61,6 +61,11 @@ fi
 
 have git || die "git is required (https://git-scm.com/downloads)."
 
+# 0. Bundled tools (no admin rights): uv, Node.js 22 and LaTeX, in a folder that survives updates.
+sh "$ROOT/bin/install-tools.sh" || die "Could not install the tools (see the messages above)."
+PF_ROOT=$ROOT
+. "$ROOT/bin/tools-env.sh"
+
 # 1. Python 3.11 virtual environment
 if [ ! -x "$PY" ]; then
   if have uv; then
@@ -100,7 +105,6 @@ PYTHONPATH="$ROOT" "$PY" -m app.orchestrator check-vendor || die "paper-orchestr
 
 # 4. Tools the pipeline calls
 sh "$ROOT/bin/install-gentle-shell.sh" "$ROOT" || warn "Gentle Shell setup skipped; ELM calls will use the OpenAI SDK."
-have latexmk || warn "latexmk not found: install TeX Live (texlive-full) or MacTeX to compile papers."
 
 # 5. herdr-app desktop layout + mod
 install_desktop

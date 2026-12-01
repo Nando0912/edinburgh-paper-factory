@@ -26,7 +26,7 @@ from datetime import date
 from pathlib import Path
 from typing import Protocol
 
-from app import config, hooks, plugins
+from app import config, hooks, plugins, tools
 from app.ingest import Workspace
 from app.llm import ElmClient, LLMError
 from app.osc import StageReporter
@@ -467,6 +467,7 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--dry-run", action="store_true", help="exercise Herdr status without LLM calls")
     sub.add_parser("check-vendor", help="verify the vendored paper-orchestra agents")
     args = parser.parse_args(argv)
+    tools.activate()  # LaTeX for the agents' and our compiles, Node for gentle-shell
 
     if args.cmd == "check-vendor":
         problems = check_vendor()

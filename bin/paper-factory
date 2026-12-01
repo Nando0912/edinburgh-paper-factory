@@ -10,6 +10,8 @@
 #                                          tar.gz of the herdr-app layout+mod for another computer
 #                                          (e.g. a MacBook over Tailscale), written to stdout
 #   paper-factory share-ui | unshare-ui    publish / withdraw the UI on your tailnet (tailscale serve)
+#   paper-factory tools [--status | --uninstall]
+#                                          install / show / remove the bundled uv, Node.js and LaTeX
 set -eu
 
 ROOT=${HERDR_PLUGIN_ROOT:-$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)}
@@ -19,6 +21,9 @@ URL="http://localhost:$PORT"
 SERVE_PORT=${PAPER_FACTORY_SERVE_PORT:-8443}
 STATE=${XDG_STATE_HOME:-$HOME/.local/state}/edinburgh-paper-factory
 export PYTHONPATH="$ROOT${PYTHONPATH:+:$PYTHONPATH}"
+# Bundled tools (bin/install-tools.sh) come first on PATH.
+PF_ROOT=$ROOT
+. "$ROOT/bin/tools-env.sh"
 
 need_venv() {
   if [ ! -x "$PY" ]; then
@@ -121,6 +126,10 @@ case "$cmd" in
     ;;
   unshare-ui)
     tailscale serve --yes --https="$SERVE_PORT" off
+    ;;
+  tools)
+    shift
+    exec sh "$ROOT/bin/install-tools.sh" "$@"
     ;;
   check)
     need_venv

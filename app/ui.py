@@ -18,7 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import streamlit as st  # noqa: E402
 
-from app import config, connectors, ingest, plugins, runner  # noqa: E402
+from app import config, connectors, ingest, plugins, runner, tools  # noqa: E402
 from app.hooks import HookError, validate_git_url  # noqa: E402
 from app.llm import ElmClient, LLMError, register_gentle_shell_provider  # noqa: E402
 from app.orchestrator import EXECUTION_ORDER, LABELS, RunContext  # noqa: E402
@@ -651,6 +651,7 @@ def first_page(done: dict[str, bool]) -> str:
 
 
 def main() -> None:
+    tools.activate()  # bundled uv, Node.js and LaTeX first on PATH (editor compiles, connectors)
     st.set_page_config(page_title="Edinburgh Paper Factory", page_icon=":scroll:", layout="wide")
     vals = values()
     ws = workspace(vals)
