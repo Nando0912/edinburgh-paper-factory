@@ -1,0 +1,117 @@
+"""`paper-factory uninstall`: remove what Paper Factory added, keep papers and (by default) keys."""
+import json
+import subprocess
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class Home:
+    def __init__(self, tmp_path: Path):
+        self.home = tmp_path / "home"
+        self.bin = tmp_path / "bin"
+        self.log = tmp_path / "calls.log"
+        self.bin.mkdir()
+        h = self.home
+        self.config = h / ".config/herdr/plugins/config/edinburgh-paper-factory"
+        self.app_home = h / ".config/herdr-app"
+        self.mod = self.app_home / "mods/paper-factory"
+        self.layout = self.app_home / "layouts/paper-factory.json"
+        self.tools = h / ".local/share/edinburgh-paper-factory/tools"
+        self.state = h / ".local/state/edinburgh-paper-factory"
+        self.papers = h / "paper-factory"
+        self.gentle = h / ".gentle-shell"
+        for d in (self.config, self.mod, self.layout.parent, self.tools / "uv-0.13.10", self.state,
+                  self.papers / "output", self.gentle):
+            d.mkdir(parents=True, exist_ok=True)
+        (self.config / ".env").write_text("ELM_API_KEY='k'\n")
+        (self.mod / ".install.json").write_text(json.dumps({"root": str(ROOT)}))
+        self.layout.write_text('{"id": "pf-launcher"}')
+        (self.layout.parent / "paper-factory.svg").write_text("<svg/>")
+        (self.layout.parent / "mine.json").write_text("{}")  # someone else's layout
+        (self.papers / "output" / "final_paper.pdf").write_bytes(b"%PDF")
+        self.fake("herdr", f'''echo "herdr $*" >> "{self.log}"
+case "$1 $2" in
+  "plugin config-dir") echo "{self.config}" ;;
+  "plugin uninstall") echo "Uninstalled edinburgh-paper-factory." ;;
+esac''')
+
+    def fake(self, name: str, body: str) -> None:
+        p = self.bin / name
+        p.write_text("#!/bin/sh\n" + body + "\n")
+        p.chmod(0o755)
+
+    def run(self, *args: str, stdin: str | None = None) -> subprocess.CompletedProcess:
+        env = {"PATH": f"{self.bin}:/usr/bin:/bin", "HOME": str(self.home), "HERDR_APP_HOME": str(self.app_home)}
+        return subprocess.run(["sh", str(ROOT / "bin" / "paper-factory"), "uninstall", *args], input=stdin,
+                              capture_output=True, text=True, env=env, timeout=60)
+
+    def calls(self) -> list[str]:
+        return self.log.read_text().splitlines() if self.log.exists() else []
+
+
+@pytest.fixture
+def home(tmp_path):
+    return Home(tmp_path)
+
+
+def test_uninstall_removes_what_paper_factory_added_and_keeps_papers_and_keys(home):
+    out = home.run("--yes")
+    assert out.returncode == 0, out.stderr
+    assert not home.mod.exists() and not home.layout.exists()
+    assert not (home.layout.parent / "paper-factory.svg").exists()
+    assert not home.tools.parent.exists() and not home.state.exists()
+    assert (home.papers / "output" / "final_paper.pdf").exists()  # papers: never deleted
+    assert (home.config / ".env").exists()  # keys: kept by default
+    assert (home.layout.parent / "mine.json").exists() and home.gentle.exists()
+    assert home.calls()[-1] == "herdr plugin uninstall edinburgh-paper-factory"  # the plugin goes last
+    assert str(home.papers) in out.stdout and str(home.config) in out.stdout  # tells where they are
+
+
+def test_all_also_removes_saved_keys_but_never_papers(home):
+    out = home.run("--yes", "--all")
+    assert out.returncode == 0, out.stderr
+    assert not home.config.exists()
+    assert (home.papers / "output" / "final_paper.pdf").exists()
+
+
+def test_asks_for_confirmation_and_stops_unless_yes(home):
+    out = home.run(stdin="no\n")
+    assert out.returncode != 0
+    assert home.mod.exists() and home.tools.exists()
+    assert not any("uninstall" in c for c in home.calls())
+    out = home.run(stdin="yes\n")
+    assert out.returncode == 0, out.stderr
+    assert not home.mod.exists()
+
+
+def test_foreign_desktop_items_with_our_names_are_left_alone(home):
+    (home.mod / ".install.json").unlink()  # not installed by Paper Factory
+    home.layout.write_text('{"id": "someone-else"}')
+    out = home.run("--yes")
+    assert out.returncode == 0, out.stderr
+    assert home.mod.exists() and home.layout.exists()
+    assert "leaving it alone" in out.stdout
+
+
+def test_running_ui_is_stopped_through_its_pid_file(home, tmp_path):
+    ui = subprocess.Popen(["python3", "-c", "import time; time.sleep(60)", "-m streamlit run app/ui.py"])
+    try:
+        (home.state / "ui.pid").write_text(str(ui.pid))
+        out = home.run("--yes")
+        assert out.returncode == 0, out.stderr
+        assert ui.wait(timeout=10) is not None
+    finally:
+        ui.kill()
+
+
+def test_unrelated_process_with_a_reused_pid_is_not_killed(home):
+    other = subprocess.Popen(["sleep", "60"])
+    try:
+        (home.state / "ui.pid").write_text(str(other.pid))
+        assert home.run("--yes").returncode == 0
+        assert other.poll() is None  # still running: its command line is not the Paper Factory UI
+    finally:
+        other.kill()

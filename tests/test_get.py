@@ -76,6 +76,7 @@ def test_everything_present_only_installs_the_plugin_at_the_release(tmp_path):
     install = next(c for c in calls if c.startswith("herdr plugin install"))
     assert install == "herdr plugin install Nando0912/edinburgh-paper-factory --ref v0.2.0 --yes"
     assert "bin/paper-factory\" ui --open" in out.stdout
+    assert "bin/paper-factory\" uninstall" in out.stdout
 
 
 def test_linux_missing_git_installs_basics_with_apt_noninteractively(tmp_path):

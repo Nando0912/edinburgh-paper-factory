@@ -10,6 +10,8 @@
 #                                          tar.gz of the herdr-app layout+mod for another computer
 #                                          (e.g. a MacBook over Tailscale), written to stdout
 #   paper-factory share-ui | unshare-ui    publish / withdraw the UI on your tailnet (tailscale serve)
+#   paper-factory uninstall [--yes] [--all]
+#                                          remove Paper Factory (keeps papers; --all also removes keys)
 #   paper-factory tools [--status | --uninstall]
 #                                          install / show / remove the bundled uv, Node.js and LaTeX
 set -eu
@@ -74,6 +76,7 @@ case "$cmd" in
       if [ "$detach" = 1 ]; then
         mkdir -p "$STATE"
         nohup "$@" >"$STATE/ui.log" 2>&1 &
+        echo $! >"$STATE/ui.pid"  # lets `paper-factory uninstall` stop the app
         i=0
         while [ $i -lt 30 ] && ! ui_up; do sleep 0.5; i=$((i + 1)); done
         ui_up || { echo "The UI did not start; see $STATE/ui.log" >&2; exit 1; }
@@ -126,6 +129,9 @@ case "$cmd" in
     ;;
   unshare-ui)
     tailscale serve --yes --https="$SERVE_PORT" off
+    ;;
+  uninstall)
+    exec sh "$ROOT/bin/uninstall.sh" "$ROOT" "$@"
     ;;
   tools)
     exec sh "$ROOT/bin/install-tools.sh" "$@"

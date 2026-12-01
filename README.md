@@ -29,7 +29,7 @@ It installs only what is missing:
 
 **Size and time:** about 1.7 GB on first install (Python packages 1.2 GB, Node.js 200 MB, LaTeX 240 MB), 5-10 minutes. Do it at home, not on the seminar Wi-Fi. Herdr shows no progress during the plugin build: just wait.
 
-**Where things go:** Herdr in `~/.local/bin`; the plugin under `~/.config/herdr/plugins/`; the bundled tools in `~/.local/share/edinburgh-paper-factory/tools/` (kept across plugin updates, so updates are quick). Remove the tools with `sh bin/paper-factory tools --uninstall`.
+**Where things go:** Herdr in `~/.local/bin`; the plugin under `~/.config/herdr/plugins/`; the bundled tools in `~/.local/share/edinburgh-paper-factory/tools/` (kept across plugin updates, so updates are quick). To remove everything, see [Uninstall](#uninstall).
 
 Already have Herdr? `herdr plugin install Nando0912/edinburgh-paper-factory --ref v0.2.0` does steps 3-4.
 
@@ -63,6 +63,17 @@ In the editor, citations, equations, figures and tables are locked pills. You ca
 A new **Generate** asks before it replaces a paper you edited.
 
 The app's **Help** page repeats these steps.
+
+### Uninstall
+
+From the plugin folder (the installer prints it at the end):
+
+```sh
+sh bin/paper-factory uninstall          # asks first; keeps your papers and saved keys
+sh bin/paper-factory uninstall --all    # also removes your saved keys
+```
+
+It stops the app and removes the Herdr layout, the bundled tools, the run state and the plugin. It never deletes your papers (`~/paper-factory`), Herdr, git, or a Gentle Shell, Node.js or uv you already had. Herdr itself: `rm ~/.local/bin/herdr` (and the desktop app from your app launcher).
 
 ## What you see in Herdr
 

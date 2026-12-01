@@ -618,6 +618,11 @@ Then open the Paper Factory UI from Herdr, or run `sh bin/paper-factory ui --ope
    When it is done, download the PDF or the LaTeX files, or press **Edit my paper**.
 
 A green tick means a step is done. You can come back and redo any step.
+
+## How to uninstall
+
+In the plugin folder, run `sh bin/paper-factory uninstall`. It asks first, then removes the app, its
+tools and the plugin. Your papers stay in `~/paper-factory`; your saved keys stay too unless you add `--all`.
 """
 
 

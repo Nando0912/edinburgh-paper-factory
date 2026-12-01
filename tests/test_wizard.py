@@ -286,10 +286,11 @@ def test_reflection_model_same_as_writer_is_saved_empty(tmp_path, cfg):
 def test_help_page_explains_install_setup_and_use(tmp_path, cfg):
     at = open_app(tmp_path, cfg, ELM, page="help")
     body = texts(at)
-    for heading in ("How to install", "How to set up", "How to use"):
+    for heading in ("How to install", "How to set up", "How to use", "How to uninstall"):
         assert heading in body
     assert "raw.githubusercontent.com/Nando0912/edinburgh-paper-factory/v0.2.0/get.sh | sh" in body
     assert "wget -qO-" in body  # Ubuntu ships without curl
+    assert "paper-factory uninstall" in body
 
 
 def test_stopped_run_does_not_show_working(tmp_path, cfg, monkeypatch):

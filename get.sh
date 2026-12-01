@@ -124,6 +124,7 @@ main() {
   install_plugin "${PF_REF:-$RELEASE}"
   say "Done. Open the app with:  sh \"$PLUGIN_DIR/bin/paper-factory\" ui --open"
   echo "    It starts on step 1 (Connect ELM): paste your ELM API key and base URL."
+  echo "    To remove it later:  sh \"$PLUGIN_DIR/bin/paper-factory\" uninstall"
   case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) echo "    Tip: add \$HOME/.local/bin to your PATH to run herdr directly." ;; esac
 }
 
