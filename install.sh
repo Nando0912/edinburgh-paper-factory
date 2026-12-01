@@ -25,6 +25,12 @@ json_string() {
   printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'
 }
 
+# PaperOrchestra lists opencv-python, which needs the system library libGL.so.1 (absent on minimal
+# Ubuntu, servers and WSL). It only uses OpenCV for image processing, so the headless build is enough.
+headless_requirements() {
+  sed -E 's/^opencv-python([^-A-Za-z0-9_]|$)/opencv-python-headless\1/'
+}
+
 install_desktop() {
   app_home=${HERDR_APP_HOME:-$HOME/.config/herdr-app}
   if [ ! -d "$app_home" ]; then
@@ -92,7 +98,9 @@ git -C "$PO_DIR" -c advice.detachedHead=false checkout --quiet "$PO_SHA" || die 
 # 3. Python dependencies
 log "Installing Python packages (paper-orchestra, markitdown[all], streamlit)"
 # markitdown[all] 0.1.9 pins a pre-release Azure SDK; naming it lets uv/pip accept that one pre-release.
-set -- -r "$PO_DIR/requirements.txt" "markitdown[all]>=0.1.9" "azure-ai-contentunderstanding>=1.2.0b1" \
+REQS="$VENV/paper-orchestra-requirements.txt"
+headless_requirements <"$PO_DIR/requirements.txt" >"$REQS"
+set -- -r "$REQS" "markitdown[all]>=0.1.9" "azure-ai-contentunderstanding>=1.2.0b1" \
   "streamlit>=1.67" "httpx>=0.27" "pypdfium2>=4.30" \
   "openai>=1.40" "python-dotenv>=1.0"
 if have uv; then
