@@ -28,9 +28,13 @@ TOOLS_PARENT=${PF_TOOLS_HOME:+$(dirname "$PF_TOOLS_HOME")}
 TOOLS_PARENT=${TOOLS_PARENT:-${XDG_DATA_HOME:-$HOME/.local/share}/$PLUGIN_ID}
 HERDR=$(command -v herdr || { [ -x "$HOME/.local/bin/herdr" ] && echo "$HOME/.local/bin/herdr"; } || true)
 
-config_dir() {
+config_dir() { # same order as app/config.py: override, then Herdr (only a clean answer), then XDG
+  if [ -n "${HERDR_PLUGIN_CONFIG_DIR:-}" ]; then echo "$HERDR_PLUGIN_CONFIG_DIR"; return; fi
   dir=""
-  [ -n "$HERDR" ] && dir=$("$HERDR" plugin config-dir "$PLUGIN_ID" </dev/null 2>/dev/null || true)
+  if [ -n "$HERDR" ] && out=$("$HERDR" plugin config-dir "$PLUGIN_ID" </dev/null 2>/dev/null); then
+    dir=$(printf '%s\n' "$out" | tail -n 1)
+    case "$dir" in /*) ;; *) dir="" ;; esac
+  fi
   echo "${dir:-${XDG_CONFIG_HOME:-$HOME/.config}/$PLUGIN_ID}"
 }
 
@@ -71,7 +75,7 @@ if [ -f "$STATE/ui.pid" ]; then
         kill "$pid" 2>/dev/null || true
         i=0
         while [ $i -lt 10 ] && kill -0 "$pid" 2>/dev/null; do sleep 0.5; i=$((i + 1)); done
-        kill -9 "$pid" 2>/dev/null || true  # it ignored the polite stop
+        if kill -0 "$pid" 2>/dev/null; then kill -9 "$pid" 2>/dev/null || true; fi  # it ignored the polite stop
         say "Stopped the app"
       fi
       ;;
@@ -97,9 +101,10 @@ fi
 
 # 3. Bundled tools (install-tools.sh refuses any folder that is not ours).
 if [ -d "$TOOLS_PARENT/tools" ]; then
-  PF_TOOLS_HOME="$TOOLS_PARENT/tools" sh "$ROOT/bin/install-tools.sh" --uninstall
+  PF_TOOLS_HOME="$TOOLS_PARENT/tools" sh "$ROOT/bin/install-tools.sh" --uninstall \
+    || say "Kept $TOOLS_PARENT/tools (not a Paper Factory tools folder)."
 fi
-rmdir "$TOOLS_PARENT" 2>/dev/null || true
+case "$TOOLS_PARENT" in */"$PLUGIN_ID") rmdir "$TOOLS_PARENT" 2>/dev/null || true ;; esac
 
 # 4. Run state.
 case "$STATE" in */"$PLUGIN_ID") rm -rf "$STATE" ;; esac
@@ -107,7 +112,12 @@ case "$STATE" in */"$PLUGIN_ID") rm -rf "$STATE" ;; esac
 # 5. Saved keys, only with --all.
 if [ "$all" = 1 ]; then
   case "$CONFIG" in
-    */"$PLUGIN_ID") rm -rf "$CONFIG" && say "Removed your saved keys" ;;
+    /*/"$PLUGIN_ID")
+      if [ ! -d "$CONFIG" ]; then say "No saved keys found in $CONFIG"
+      elif rm -rf "$CONFIG" && [ ! -e "$CONFIG" ]; then say "Removed your saved keys"
+      else say "Could not remove $CONFIG"
+      fi
+      ;;
     *) say "Not removing $CONFIG (unexpected folder name)." ;;
   esac
 fi
@@ -127,9 +137,15 @@ case "$ROOT" in
 esac
 if [ -n "$HERDR" ] && "$HERDR" plugin uninstall "$PLUGIN_ID" </dev/null; then
   say "Removed the plugin from Herdr"
-  if [ -n "$leftover" ] && "$HERDR" plugin list </dev/null 2>/dev/null | grep -q "$PLUGIN_ID"; then
-    say "Herdr still lists the plugin: keeping $leftover"
-    leftover=""
+  # Delete the leftover folder only when Herdr confirms the plugin is no longer listed.
+  if [ -n "$leftover" ]; then
+    if ! listed=$("$HERDR" plugin list </dev/null 2>/dev/null); then
+      say "Could not ask Herdr for its plugin list: keeping $leftover"
+      leftover=""
+    elif printf '%s\n' "$listed" | grep -q "^- $PLUGIN_ID \|\"id\": *\"$PLUGIN_ID\""; then
+      say "Herdr still lists the plugin: keeping $leftover"
+      leftover=""
+    fi
   fi
 else
   leftover=""

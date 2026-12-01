@@ -175,3 +175,56 @@ def test_a_folder_outside_herdrs_plugins_is_never_deleted(home):
     out = home.run("--yes")
     assert out.returncode == 0
     assert ROOT.exists() and (ROOT / "bin" / "uninstall.sh").exists()
+
+
+def test_folder_is_kept_when_herdr_cannot_confirm_the_plugin_is_gone(home):
+    root = herdr_copy(home, "github/edinburgh-paper-factory-95")
+    home.fake("herdr", f'''echo "herdr $*" >> "{home.log}"
+case "$1 $2" in
+  "plugin config-dir") echo "{home.config}" ;;
+  "plugin uninstall") echo "Uninstalled." ;;
+  "plugin list") exit 1 ;;
+esac''')
+    env = {"PATH": f"{home.bin}:/usr/bin:/bin", "HOME": str(home.home), "HERDR_APP_HOME": str(home.app_home)}
+    subprocess.run(["sh", str(root / "bin" / "paper-factory"), "uninstall", "--yes"], capture_output=True, text=True,
+                   env=env, timeout=60)
+    assert root.exists()
+
+
+@pytest.mark.parametrize("printed", ["/", "HOME", "HOME/", "warning: slow\nCONFIG", "error: x edinburgh-paper-factory"])
+def test_odd_config_dir_answers_never_delete_the_wrong_folder(home, printed):
+    printed = printed.replace("HOME", str(home.home)).replace("CONFIG", str(home.config))
+    home.fake("herdr", f'''echo "herdr $*" >> "{home.log}"
+case "$1 $2" in
+  "plugin config-dir") printf '%s\\n' "{printed}" ;;
+  "plugin uninstall") echo ok ;;
+esac''')
+    out = home.run("--yes", "--all")
+    assert home.home.exists() and (home.papers / "output" / "final_paper.pdf").exists()
+    if (home.config / ".env").exists():
+        assert "Removed your saved keys" not in out.stdout
+
+
+def test_app_config_override_is_honoured(home, tmp_path):
+    custom = tmp_path / "custom" / "edinburgh-paper-factory"
+    custom.mkdir(parents=True)
+    (custom / ".env").write_text("x")
+    env = {"PATH": f"{home.bin}:/usr/bin:/bin", "HOME": str(home.home), "HERDR_APP_HOME": str(home.app_home),
+           "HERDR_PLUGIN_CONFIG_DIR": str(custom)}
+    out = subprocess.run(["sh", str(ROOT / "bin" / "paper-factory"), "uninstall", "--yes", "--all"],
+                         capture_output=True, text=True, env=env, timeout=60)
+    assert out.returncode == 0, out.stderr
+    assert not custom.exists() and (home.config / ".env").exists()
+
+
+def test_custom_tools_folder_does_not_abort_or_remove_foreign_parents(home, tmp_path):
+    parent = tmp_path / "emptyparent"
+    parent.mkdir()
+    env = {"PATH": f"{home.bin}:/usr/bin:/bin", "HOME": str(home.home), "HERDR_APP_HOME": str(home.app_home),
+           "PF_TOOLS_HOME": str(parent / "tools")}
+    (parent / "tools").mkdir()
+    out = subprocess.run(["sh", str(ROOT / "bin" / "paper-factory"), "uninstall", "--yes"], capture_output=True,
+                         text=True, env=env, timeout=60)
+    assert out.returncode == 0, out.stderr
+    assert parent.exists()
+    assert any("plugin uninstall" in c for c in home.calls())  # it still finished
