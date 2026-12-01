@@ -272,3 +272,19 @@ def test_failed_tex_packages_are_retried_next_time(tmp_path, bindir):
     assert (tex / ".complete").exists()  # LaTeX itself is usable
     assert lib(tmp_path, "ensure_latex", bindir).returncode == 0
     assert log.read_text().count("run") == 2  # the failed packages were tried again
+
+
+def test_ui_start_installs_a_missing_desktop_layout_once_the_app_folder_exists(tmp_path):
+    """The desktop app creates its folder on first launch, after the plugin build skipped the layout."""
+    copy = tmp_path / "plugin"  # a plugin copy without .venv: `ui` stops right after the self-heal
+    for item in ("bin", "herdr-app", "layouts", "install.sh"):
+        src = ROOT / item
+        (shutil.copytree if src.is_dir() else shutil.copy)(src, copy / item)
+    app_home = tmp_path / "herdr-app"
+    app_home.mkdir()
+    out = subprocess.run(["sh", str(copy / "bin" / "paper-factory"), "ui"], capture_output=True, text=True,
+                         env={"PATH": "/usr/bin:/bin", "HOME": str(tmp_path), "HERDR_APP_HOME": str(app_home),
+                              "PF_TOOLS_HOME": str(tmp_path / "t" / "edinburgh-paper-factory" / "tools")}, timeout=60)
+    assert "not installed yet" in out.stderr  # no venv in the copy, as intended
+    assert (app_home / "layouts" / "paper-factory.json").exists()
+    assert (app_home / "mods" / "paper-factory" / ".install.json").exists()

@@ -9,7 +9,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 GET = ROOT / "get.sh"
-BASICS = ["sed", "awk", "chmod", "touch", "cp", "grep", "sort", "head", "tail", "find", "dirname", "id", "cat", "mkdir", "env", "sh", "tr", "printf"]
+BASICS = ["sed", "awk", "chmod", "touch", "cp", "grep", "nohup", "sleep", "sort", "head", "tail", "find", "dirname", "id", "cat", "mkdir", "env", "sh", "tr", "printf"]
 
 
 class Computer:
@@ -193,3 +193,36 @@ esac''')
     assert out.returncode == 0, out.stderr
     assert f'sh "{root}/bin/paper-factory" ui --open' in out.stdout
     assert "herdr plugin list --plugin edinburgh-paper-factory --json" in pc.calls()
+
+def _desktop_computer(tmp_path):
+    """Desktop app installed but never opened: ~/.config/herdr-app does not exist yet."""
+    pc = Computer(tmp_path)
+    pc.present("git", "curl", "xz", "perl")
+    app_home = pc.home / ".config/herdr-app"
+    local = pc.home / ".local/bin"
+    local.mkdir(parents=True)
+    app = local / "herdr-app"
+    # Opening the app creates its folder (as the real first launch does).
+    app.write_text(f'#!/bin/sh\necho "herdr-app $*" >> "{pc.log}"\nmkdir -p "{app_home}" && touch "{app_home}/installed.json"\n')
+    app.chmod(0o755)
+    (pc.plugin / "bin").mkdir(parents=True, exist_ok=True)
+    (pc.plugin / "bin" / "paper-factory").write_text(f'echo "paper-factory $*" >> "{pc.log}"\n')
+    return pc
+
+
+def test_desktop_app_is_opened_once_then_the_layout_installed(tmp_path):
+    pc = _desktop_computer(tmp_path)
+    out = pc.run(PF_SKIP_DESKTOP="", WAYLAND_DISPLAY="wayland-1")
+    assert out.returncode == 0, out.stderr
+    calls = pc.calls()
+    assert any(c.startswith("herdr-app") for c in calls)
+    assert "paper-factory desktop" in calls
+    assert calls.index("paper-factory desktop") > next(i for i, c in enumerate(calls) if c.startswith("herdr-app"))
+
+
+def test_without_a_screen_it_explains_how_to_add_the_layout_later(tmp_path):
+    pc = _desktop_computer(tmp_path)
+    out = pc.run(PF_SKIP_DESKTOP="")
+    assert out.returncode == 0, out.stderr
+    assert not any(c.startswith("herdr-app") for c in pc.calls())
+    assert "paper-factory\" desktop" in out.stdout

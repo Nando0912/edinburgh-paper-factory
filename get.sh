@@ -113,6 +113,33 @@ install_plugin() {
   fi
 }
 
+finish_desktop() {
+  # The plugin build adds the Herdr desktop layout only when the desktop app's folder exists, and
+  # the app creates that folder on its first launch. Open it once, then add the layout.
+  [ "${PF_SKIP_DESKTOP:-}" = 1 ] && return 0
+  app_home="$HOME/.config/herdr-app"
+  [ -f "$app_home/layouts/paper-factory.json" ] && return 0
+  app=$(command -v herdr-app 2>/dev/null || true)
+  [ -n "$app" ] || { [ -x "$HOME/.local/bin/herdr-app" ] && app="$HOME/.local/bin/herdr-app"; }
+  if [ ! -d "$app_home" ]; then
+    if [ -z "$app" ] && [ ! -d /Applications/Herdr.app ]; then return 0; fi
+    if [ "$(uname -s)" = Darwin ] || [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
+      say "Opening the Herdr desktop app once to finish its setup"
+      if [ "$(uname -s)" = Darwin ]; then open -a Herdr </dev/null >/dev/null 2>&1 || true
+      else nohup "$app" </dev/null >/dev/null 2>&1 &
+      fi
+      i=0
+      while [ $i -lt 60 ] && [ ! -d "$app_home" ]; do sleep 1; i=$((i + 1)); done
+    fi
+  fi
+  if [ -d "$app_home" ]; then
+    sh "$PLUGIN_DIR/bin/paper-factory" desktop </dev/null >/dev/null 2>&1 || true
+    echo "    Herdr desktop app: press ctrl-shift-l until \"paper-factory\" shows."
+  else
+    echo "    Herdr desktop app: open it once, then run  sh \"$PLUGIN_DIR/bin/paper-factory\" desktop"
+  fi
+}
+
 main() {
   case "$(uname -s)" in
     Linux) install_basics_linux ;;
@@ -122,6 +149,7 @@ main() {
   install_herdr
   install_desktop
   install_plugin "${PF_REF:-$RELEASE}"
+  finish_desktop
   say "Done. Open the app with:  sh \"$PLUGIN_DIR/bin/paper-factory\" ui --open"
   echo "    It starts on step 1 (Connect ELM): paste your ELM API key and base URL."
   echo "    To remove it later:  sh \"$PLUGIN_DIR/bin/paper-factory\" uninstall"

@@ -47,6 +47,19 @@ open_url() {
 
 # A herdr-managed install may live somewhere other than where install.sh first ran:
 # keep the desktop mod pointing at this copy.
+herdr_app_bin() { # the desktop app, also when ~/.local/bin is not on PATH (new Arch/Omarchy users)
+  command -v herdr-app 2>/dev/null || { [ -x "$HOME/.local/bin/herdr-app" ] && echo "$HOME/.local/bin/herdr-app"; } || true
+}
+
+ensure_desktop_layout() {
+  # The desktop app creates its folder on first launch, often after the plugin build ran and had
+  # to skip the layout. Add it as soon as the folder exists (install.sh never touches other mods).
+  app_home=${HERDR_APP_HOME:-$HOME/.config/herdr-app}
+  [ -d "$app_home" ] || return 0
+  [ -f "$app_home/layouts/paper-factory.json" ] && [ -d "$app_home/mods/paper-factory" ] && return 0
+  sh "$ROOT/install.sh" --desktop-only >/dev/null 2>&1 || true
+}
+
 refresh_desktop_root() {
   [ -n "${HERDR_PLUGIN_ROOT:-}" ] || return 0
   marker="${HERDR_APP_HOME:-$HOME/.config/herdr-app}/mods/paper-factory/.install.json"
@@ -60,6 +73,7 @@ cmd=${1:-help}
 
 case "$cmd" in
   ui)
+    ensure_desktop_layout
     need_venv
     refresh_desktop_root
     detach=0; want_open=0
@@ -105,8 +119,9 @@ case "$cmd" in
     ;;
   desktop)
     sh "$ROOT/install.sh" --desktop-only
-    if command -v herdr-app >/dev/null 2>&1; then
-      herdr-app do layout.switch '{"name":"paper-factory"}'
+    app=$(herdr_app_bin)
+    if [ -n "$app" ]; then
+      "$app" do layout.switch '{"name":"paper-factory"}' || echo "Open the Herdr desktop app and press ctrl-shift-l to pick paper-factory."
     else
       echo "herdr-app is not installed; the desktop layout needs the Herdr desktop app." >&2
       exit 1

@@ -204,6 +204,7 @@ sh bin/paper-factory desktop-bundle --machine pc  # layout + mod for another com
 | "LaTeX compilation failed: ! …" | The error lines name the missing package or macro. Add a package with `~/.local/share/edinburgh-paper-factory/tools/tinytex-*/bin/*/tlmgr install <name>`. |
 | Board stays empty | Run `sh bin/paper-factory desktop`. In Herdr, run `herdr-app check ~/.config/herdr-app/mods/paper-factory`. |
 | No PDF preview | Run `sh install.sh` again (previews use the `pypdfium2` Python package). |
+| Herdr desktop app has no **paper-factory** layout | Open the desktop app once (it creates its settings folder on first launch), then run `sh bin/paper-factory desktop` in the plugin folder. |
 | Help > Check my computer shows ❌ LaTeX or Node.js | Press **Install missing tools**, or run `sh bin/paper-factory tools`. |
 
 ## Development
