@@ -1,6 +1,6 @@
 id = "edinburgh-paper-factory"
 name = "Edinburgh Paper Factory"
-version = "0.1.0"
+version = "0.2.0"
 min_herdr_version = "0.9.3"
 description = "Write papers with google-research/paper-orchestra on the University of Edinburgh ELM API, in a Herdr workspace"
 platforms = ["linux", "macos"]

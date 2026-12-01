@@ -1,6 +1,6 @@
 [project]
 name = "edinburgh-paper-factory"
-version = "0.1.0"
+version = "0.2.0"
 description = "Herdr workspace that wraps google-research/paper-orchestra with the University of Edinburgh ELM API"
 requires-python = ">=3.11"
 license = "MIT"
