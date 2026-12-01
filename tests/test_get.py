@@ -9,7 +9,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 GET = ROOT / "get.sh"
-BASICS = ["sed", "awk", "chmod", "touch", "cp", "sort", "head", "tail", "find", "dirname", "id", "cat", "mkdir", "env", "sh", "tr", "printf"]
+BASICS = ["sed", "awk", "chmod", "touch", "cp", "grep", "sort", "head", "tail", "find", "dirname", "id", "cat", "mkdir", "env", "sh", "tr", "printf"]
 
 
 class Computer:
@@ -172,3 +172,22 @@ def test_failed_sudo_stops_with_a_clear_message(tmp_path):
     assert "Could not install" in out.stderr and "sudo" in out.stderr
     assert "still missing" not in out.stderr
     assert sum(c.startswith("sudo") for c in pc.calls()) == 1  # stops at the first failure
+
+
+def test_herdr_095_layout_is_found_through_the_registry(tmp_path):
+    """Herdr 0.9.5 keeps plugins in github-installations/<id>/<n>/checkout and lists them in plugins.json."""
+    pc = Computer(tmp_path)
+    pc.present("git", "curl", "xz", "perl")
+    root = pc.home / ".config/herdr/plugins/github-installations/edinburgh-paper-factory-95/2326-0/checkout"
+    registry = pc.home / ".config/herdr/plugins.json"
+    pc.tool("herdr", f'''echo "herdr $*" >> "{pc.log}"
+case "$1" in
+  --version) echo "herdr 0.9.5" ;;
+  plugin) mkdir -p "{root}/.venv/bin" "{pc.home}/.config/herdr/plugins/config/edinburgh-paper-factory"
+          touch "{root}/herdr-plugin.toml" "{root}/.venv/bin/python" && chmod +x "{root}/.venv/bin/python"
+          printf '[{{"plugin_id": "edinburgh-paper-factory", "plugin_root": "{root}", "enabled": true}}]' > "{registry}"
+          echo "Config: {pc.home}/.config/herdr/plugins/config/edinburgh-paper-factory" ;;
+esac''')
+    out = pc.run()
+    assert out.returncode == 0, out.stderr
+    assert f'sh "{root}/bin/paper-factory" ui --open' in out.stdout

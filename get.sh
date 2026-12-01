@@ -98,10 +98,15 @@ install_plugin() {
   config=$(printf '%s\n' "$out" | sed -n 's/^Config: //p' | tail -n 1)
   plugins_dir=${config%/config/*}
   [ -n "$config" ] && [ "$plugins_dir" != "$config" ] || plugins_dir="$HOME/.config/herdr/plugins"
-  plugin=$(find "$plugins_dir" -maxdepth 3 -type f -name herdr-plugin.toml \
-    -path '*edinburgh-paper-factory*' 2>/dev/null | head -n 1)
-  [ -n "$plugin" ] || fail "Cannot find the installed plugin folder."
-  PLUGIN_DIR=$(dirname "$plugin")
+  # Herdr 0.9.5+ records each plugin's folder in plugins.json; older versions use plugins/github/<id>.
+  PLUGIN_DIR=$(grep -o '"plugin_root": *"[^"]*"' "${plugins_dir%/plugins}/plugins.json" 2>/dev/null \
+    | sed 's/.*: *"//; s/"$//' | grep 'edinburgh-paper-factory' | tail -n 1)
+  if [ -z "$PLUGIN_DIR" ] || [ ! -f "$PLUGIN_DIR/herdr-plugin.toml" ]; then
+    plugin=$(find "$plugins_dir" -maxdepth 6 -type f -name herdr-plugin.toml \
+      -path '*edinburgh-paper-factory*' 2>/dev/null | head -n 1)
+    [ -n "$plugin" ] || fail "Cannot find the installed plugin folder."
+    PLUGIN_DIR=$(dirname "$plugin")
+  fi
   if [ ! -x "$PLUGIN_DIR/.venv/bin/python" ]; then
     say "Finishing the setup (showing progress)"
     sh "$PLUGIN_DIR/install.sh" </dev/null || fail "Setup failed; see the messages above."
