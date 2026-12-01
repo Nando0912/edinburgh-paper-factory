@@ -1,0 +1,66 @@
+{
+  "schema": 1,
+  "updated": "2026-12-01",
+  "venues": [
+    {
+      "id": "neurips",
+      "name": "NeurIPS (Conference on Neural Information Processing Systems)",
+      "template_zip_url": "https://media.neurips.cc/Conferences/NeurIPS2025/Styles.zip",
+      "archive_subdir": "Styles",
+      "main_tex": "neurips_2025.tex",
+      "cfp_url": "https://neurips.cc/Conferences/2026/CallForPapers",
+      "page_limit_hint": "9 content pages, references and appendix unlimited",
+      "notes": "Latest published style files are 2025; swap the URL when the 2027 kit is released."
+    },
+    {
+      "id": "iclr",
+      "name": "ICLR (International Conference on Learning Representations)",
+      "template_zip_url": "https://github.com/ICLR/Master-Template/archive/refs/heads/master.zip",
+      "archive_subdir": "Master-Template-master/iclr2027",
+      "main_tex": "iclr2027_conference.tex",
+      "cfp_url": "https://iclr.cc/Conferences/2026/CallForPapers",
+      "page_limit_hint": "9 pages main text at submission, references unlimited"
+    },
+    {
+      "id": "cvpr",
+      "name": "CVPR (IEEE/CVF Conference on Computer Vision and Pattern Recognition)",
+      "template_zip_url": "https://github.com/cvpr-org/author-kit/archive/refs/heads/main.zip",
+      "archive_subdir": "author-kit-main",
+      "main_tex": "main.tex",
+      "cfp_url": "https://cvpr.thecvf.com/Conferences/2026/AuthorGuidelines",
+      "page_limit_hint": "8 pages excluding references"
+    },
+    {
+      "id": "acl",
+      "name": "ACL (Annual Meeting of the Association for Computational Linguistics)",
+      "template_zip_url": "https://github.com/acl-org/acl-style-files/archive/refs/heads/master.zip",
+      "archive_subdir": "acl-style-files-master",
+      "main_tex": "acl_latex.tex",
+      "cfp_url": "https://acl-org.github.io/ACLPUB/formatting.html",
+      "page_limit_hint": "Long papers 8 pages, short papers 4 pages, plus unlimited references"
+    },
+    {
+      "id": "ieee-conference",
+      "name": "IEEE Conference (IEEEtran, conference mode)",
+      "template_zip_url": "https://mirrors.ctan.org/macros/latex/contrib/IEEEtran.zip",
+      "archive_subdir": "IEEEtran",
+      "main_tex": "bare_conf.tex",
+      "cfp_url": "https://www.ieee.org/conferences/publishing/templates.html",
+      "page_limit_hint": "Set by each IEEE conference (commonly 6-8 pages); paste the specific CFP URL",
+      "notes": "ieee.org may block automated fetches; use a custom guidelines URL or paste the rules.",
+      "template_zip_mirrors": [
+        "https://mirror.ox.ac.uk/sites/ctan.org/macros/latex/contrib/IEEEtran.zip",
+        "https://ftp.fau.de/ctan/macros/latex/contrib/IEEEtran.zip"
+      ]
+    },
+    {
+      "id": "nature",
+      "name": "Nature (Springer Nature LaTeX template)",
+      "template_zip_url": "https://resource-cms.springernature.com/springer-cms/rest/v1/content/18782940/data/v12",
+      "archive_subdir": "sn-article-template",
+      "main_tex": "sn-article.tex",
+      "cfp_url": "https://www.nature.com/nature/for-authors/formatting-guide",
+      "page_limit_hint": "Articles about 3,000 words of main text and up to 6 display items"
+    }
+  ]
+}

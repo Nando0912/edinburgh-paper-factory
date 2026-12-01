@@ -1,0 +1,20 @@
+[project]
+name = "edinburgh-paper-factory"
+version = "0.1.0"
+description = "Herdr workspace that wraps google-research/paper-orchestra with the University of Edinburgh ELM API"
+requires-python = ">=3.11"
+dependencies = [
+  "httpx>=0.27",
+  "openai>=1.40",
+  "python-dotenv>=1.0",
+  "markitdown[all]>=0.1.9",
+  "azure-ai-contentunderstanding>=1.2.0b1",
+  "streamlit>=1.67",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

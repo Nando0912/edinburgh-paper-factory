@@ -1,0 +1,39 @@
+id = "edinburgh-paper-factory"
+name = "Edinburgh Paper Factory"
+version = "0.1.0"
+min_herdr_version = "0.9.3"
+description = "Write papers with google-research/paper-orchestra on the University of Edinburgh ELM API, in a Herdr workspace"
+platforms = ["linux", "macos"]
+
+# Runs once during `herdr plugin install`: Python 3.11 venv, paper-orchestra,
+# markitdown, gentle-shell provider, and the herdr-app desktop layout + mod.
+[[build]]
+command = ["sh", "install.sh"]
+
+# Server start: make sure the Streamlit UI is running (one-shot, returns at once).
+[[startup]]
+command = ["sh", "bin/paper-factory", "ui", "--detach"]
+
+[[actions]]
+id = "open-ui"
+title = "Paper Factory: open Upload & Connectors"
+contexts = ["workspace"]
+command = ["sh", "bin/paper-factory", "ui", "--open"]
+
+[[actions]]
+id = "run-pipeline"
+title = "Paper Factory: run PaperOrchestra pipeline"
+contexts = ["workspace"]
+command = ["herdr", "plugin", "pane", "open", "--plugin", "edinburgh-paper-factory", "--entrypoint", "orchestrator", "--placement", "split"]
+
+[[actions]]
+id = "open-desktop-layout"
+title = "Paper Factory: open herdr-app layout"
+contexts = ["workspace"]
+command = ["sh", "bin/paper-factory", "desktop"]
+
+[[panes]]
+id = "orchestrator"
+title = "PaperOrchestra"
+placement = "split"
+command = ["sh", "bin/paper-factory", "run"]

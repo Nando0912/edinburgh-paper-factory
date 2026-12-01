@@ -1,0 +1,101 @@
+\documentclass[10pt,twocolumn,letterpaper]{article}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage[colorlinks]{hyperref}
+
+\title{Robust Edge Detection with Tiny Networks}
+\author{A. Student\\
+University of Edinburgh}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+%%%%%%%%% ABSTRACT %%%%%%%%%
+We study \emph{tiny} networks for edge detection and reach 50\% fewer
+parameters than prior work~\cite{smith2020deep, lee2019edges}.
+%%%%%%%%% ABSTRACT %%%%%%%%%
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+%%%%%%%%% INTRODUCTION %%%%%%%%%
+Edge detection is a classic problem in computer vision~\cite{canny1986}.
+Recent methods use \textbf{large} models, as shown in Figure~\ref{fig:overview},
+and cost R\&D teams a lot of compute. % TODO: cite the cost survey
+Our approach, called \textsc{TinyEdge}, keeps the accuracy of the baseline
+while using $\mathcal{O}(n)$ memory.\footnote{Code is available at \url{https://example.org/tinyedge}.}
+
+We make three contributions:
+\begin{itemize}
+  \item a compact architecture;
+  \item a new loss, see Eq.~\eqref{eq:loss};
+  \item an evaluation on BSDS500\_v2 and NYUD.
+\end{itemize}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/overview.png}
+  \caption{Overview of \textsc{TinyEdge}. Best viewed in color.}
+  \label{fig:overview}
+\end{figure}
+%%%%%%%%% INTRODUCTION %%%%%%%%%
+
+\section{Related Work}
+\label{sec:related_work}
+%%%%%%%%% RELATED WORK %%%%%%%%%
+Classic detectors~\cite{canny1986} rely on gradients; learned detectors such
+as HED~\cite{xie2015hed} use deep supervision. We follow the ``tiny'' line of
+work---but see Section~\ref{sec:method} for differences.
+%%%%%%%%% RELATED WORK %%%%%%%%%
+
+\section{Methodology}
+\label{sec:method}
+%%%%%%%%% METHOD %%%%%%%%%
+\subsection{Loss}
+We minimise a weighted cross-entropy:
+\begin{equation}
+  \mathcal{L} = -\sum_i w_i \, y_i \log \hat{y}_i ,
+  \label{eq:loss}
+\end{equation}
+where $w_i$ balances edge and non-edge pixels (about 10\% are edges).
+Display math also appears inline: \[ a^2 + b^2 = c^2 \]
+and in the old style $$E = mc^2$$ for completeness.
+
+\noindent The \LaTeX{} source is \emph{short} and uses \textit{plain} \# signs \& braces \{ \}.
+%%%%%%%%% METHOD %%%%%%%%%
+
+\section{Experiments}
+\label{sec:experiments}
+%%%%%%%%% EXPERIMENTS %%%%%%%%%
+Table~\ref{tab:results} reports ODS/OIS scores.
+
+\begin{table}[t]
+  \centering
+  \begin{tabular}{lcc}
+    \toprule
+    Method & ODS & OIS \\
+    \midrule
+    HED~\cite{xie2015hed} & 0.788 & 0.808 \\
+    Ours & \textbf{0.791} & \textbf{0.812} \\
+    \bottomrule
+  \end{tabular}
+  \caption{Results on BSDS500.}
+  \label{tab:results}
+\end{table}
+%%%%%%%%% EXPERIMENTS %%%%%%%%%
+
+\section{Conclusion}
+\label{sec:conclusion}
+%%%%%%%%% CONCLUSION %%%%%%%%%
+Tiny networks are enough for edges.\\
+Future work: video.
+%%%%%%%%% CONCLUSION %%%%%%%%%
+
+%%%%%%%%% REFERENCES %%%%%%%%%
+\bibliographystyle{plain}
+\bibliography{references}
+%%%%%%%%% REFERENCES %%%%%%%%%
+
+\end{document}

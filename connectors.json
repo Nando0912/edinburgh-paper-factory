@@ -1,0 +1,21 @@
+{
+  "_comment": "Connectors the Settings page offers. Each one is a remote MCP server that gentle-shell adds and signs in to (OAuth in the browser). Add an entry to offer another one.",
+  "connectors": [
+    {
+      "id": "miro",
+      "name": "Miro",
+      "url": "https://mcp.miro.com/",
+      "purpose": "Draws your paper's methodology as a flowchart on a Miro board.",
+      "signup_url": "https://miro.com/signup/",
+      "docs_url": "https://developers.miro.com/docs/connecting-to-miro-mcp"
+    },
+    {
+      "id": "figurelabs",
+      "name": "FigureLabs",
+      "url": "https://mcp.figurelabs.ai/mcp",
+      "purpose": "Draws scientific illustrations (diagrams, graphical abstracts) for your paper.",
+      "signup_url": "https://www.figurelabs.ai/",
+      "docs_url": "https://www.figurelabs.ai/mcp"
+    }
+  ]
+}

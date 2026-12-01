@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+vendor/
+workspace/
+.paper-factory/
+.pytest_cache/
+# written by `herdr-app check` (editor helpers)
+herdr-app/mods/*/gpui-kit.d.ts
+herdr-app/mods/*/jsconfig.json
+.tools/

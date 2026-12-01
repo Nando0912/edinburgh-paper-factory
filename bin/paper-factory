@@ -1,0 +1,133 @@
+#!/bin/sh
+# Edinburgh Paper Factory launcher, used by herdr-plugin.toml actions/panes and the herdr-app mod.
+#   paper-factory ui [--detach] [--open]   start the Streamlit UI on :8501 (and/or open it)
+#   paper-factory run [--dry-run] [--from-stage S] [--workspace DIR]
+#   paper-factory workspace                print the paper workspace folder
+#   paper-factory desktop                  (re)install the herdr-app layout and switch to it
+#   paper-factory check                    verify the vendored paper-orchestra agents
+#   paper-factory health                   exit 0 when the UI answers on this machine
+#   paper-factory desktop-bundle --machine NAME [--ui-url URL]
+#                                          tar.gz of the herdr-app layout+mod for another computer
+#                                          (e.g. a MacBook over Tailscale), written to stdout
+#   paper-factory share-ui | unshare-ui    publish / withdraw the UI on your tailnet (tailscale serve)
+set -eu
+
+ROOT=${HERDR_PLUGIN_ROOT:-$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)}
+PY="$ROOT/.venv/bin/python"
+PORT=${PAPER_FACTORY_PORT:-8501}
+URL="http://localhost:$PORT"
+SERVE_PORT=${PAPER_FACTORY_SERVE_PORT:-8443}
+STATE=${XDG_STATE_HOME:-$HOME/.local/state}/edinburgh-paper-factory
+export PYTHONPATH="$ROOT${PYTHONPATH:+:$PYTHONPATH}"
+
+need_venv() {
+  if [ ! -x "$PY" ]; then
+    echo "Edinburgh Paper Factory is not installed yet: run  sh $ROOT/install.sh" >&2
+    exit 1
+  fi
+}
+
+ui_up() {
+  "$PY" -c 'import sys, urllib.request; urllib.request.urlopen(sys.argv[1], timeout=2)' "$URL/_stcore/health" 2>/dev/null
+}
+
+open_url() {
+  if command -v xdg-open >/dev/null 2>&1; then xdg-open "$1" >/dev/null 2>&1 &
+  elif command -v open >/dev/null 2>&1; then open "$1"
+  else echo "Open $1 in your browser."
+  fi
+}
+
+# A herdr-managed install may live somewhere other than where install.sh first ran:
+# keep the desktop mod pointing at this copy.
+refresh_desktop_root() {
+  [ -n "${HERDR_PLUGIN_ROOT:-}" ] || return 0
+  marker="${HERDR_APP_HOME:-$HOME/.config/herdr-app}/mods/paper-factory/.install.json"
+  [ -f "$marker" ] || return 0
+  want=$(printf '{ "root": "%s" }' "$(printf '%s' "$ROOT" | sed 's/\\/\\\\/g; s/"/\\"/g')")
+  [ "$(cat "$marker")" = "$want" ] || printf '%s\n' "$want" >"$marker"
+}
+
+cmd=${1:-help}
+[ $# -gt 0 ] && shift
+
+case "$cmd" in
+  ui)
+    need_venv
+    refresh_desktop_root
+    detach=0; want_open=0
+    for arg in "$@"; do
+      case "$arg" in
+        --detach) detach=1 ;;
+        --open) want_open=1; detach=1 ;;
+        *) echo "unknown option: $arg" >&2; exit 2 ;;
+      esac
+    done
+    if ! ui_up; then
+      set -- "$PY" -m streamlit run "$ROOT/app/ui.py" --server.port "$PORT" --server.headless true \
+        --server.address 127.0.0.1 --browser.gatherUsageStats false
+      if [ "$detach" = 1 ]; then
+        mkdir -p "$STATE"
+        nohup "$@" >"$STATE/ui.log" 2>&1 &
+        i=0
+        while [ $i -lt 30 ] && ! ui_up; do sleep 0.5; i=$((i + 1)); done
+        ui_up || { echo "The UI did not start; see $STATE/ui.log" >&2; exit 1; }
+      else
+        exec "$@"
+      fi
+    fi
+    [ "$want_open" = 1 ] && open_url "$URL"
+    echo "Paper Factory UI: $URL"
+    ;;
+  run)
+    need_venv
+    refresh_desktop_root
+    status=0
+    "$PY" -m app.orchestrator run "$@" || status=$?
+    # A program exiting closes its Herdr pane: keep the log and final status visible.
+    if [ -t 0 ]; then
+      printf '\nPipeline finished (exit %s). Press Enter to close this pane.\n' "$status"
+      read -r _ || true
+    fi
+    exit "$status"
+    ;;
+  workspace)
+    need_venv
+    exec "$PY" -c "from app import config; from app.ingest import Workspace; print(Workspace(config.default_workspace()).ensure().root)"
+    ;;
+  desktop)
+    sh "$ROOT/install.sh" --desktop-only
+    if command -v herdr-app >/dev/null 2>&1; then
+      herdr-app do layout.switch '{"name":"paper-factory"}'
+    else
+      echo "herdr-app is not installed; the desktop layout needs the Herdr desktop app." >&2
+      exit 1
+    fi
+    ;;
+  health)
+    need_venv
+    ui_up
+    ;;
+  desktop-bundle)
+    need_venv
+    exec "$PY" -m app.desktop_bundle "$@"
+    ;;
+  share-ui)
+    command -v tailscale >/dev/null 2>&1 || { echo "tailscale is not installed" >&2; exit 1; }
+    # Tailnet only (not Funnel), on its own port so other Serve rules are untouched:
+    # https://<this-pc>.<tailnet>.ts.net:$SERVE_PORT -> 127.0.0.1:$PORT
+    tailscale serve --bg --yes --https="$SERVE_PORT" "http://127.0.0.1:$PORT"
+    tailscale serve status
+    ;;
+  unshare-ui)
+    tailscale serve --yes --https="$SERVE_PORT" off
+    ;;
+  check)
+    need_venv
+    exec "$PY" -m app.orchestrator check-vendor
+    ;;
+  *)
+    sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'
+    [ "$cmd" = help ] || exit 2
+    ;;
+esac

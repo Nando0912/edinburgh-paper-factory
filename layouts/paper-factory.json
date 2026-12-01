@@ -1,0 +1,182 @@
+{
+  "id": "root",
+  "type": "row",
+  "background": "canvas",
+  "padding": 8,
+  "gap": 8,
+  "terminal_padding": [
+    10,
+    10
+  ],
+  "preview": "layouts/paper-factory.svg",
+  "children": [
+    {
+      "id": "pf-left",
+      "type": "column",
+      "size": {
+        "weight": 28
+      },
+      "gap": 8,
+      "min": 260,
+      "children": [
+        {
+          "id": "pf-launcher",
+          "type": "block",
+          "size": {
+            "px": 190
+          },
+          "radius": 10,
+          "background": "surface",
+          "border": {
+            "width": 1,
+            "color": "border"
+          },
+          "content": {
+            "mod": "paper-factory",
+            "props": {
+              "part": "launcher"
+            }
+          }
+        },
+        {
+          "id": "pf-files",
+          "type": "block",
+          "size": {
+            "weight": 1
+          },
+          "radius": 10,
+          "background": "surface",
+          "border": {
+            "width": 1,
+            "color": "border"
+          },
+          "content": {
+            "mod": "files"
+          }
+        }
+      ]
+    },
+    {
+      "id": "pf-center",
+      "type": "column",
+      "size": {
+        "weight": 34
+      },
+      "gap": 8,
+      "min": 320,
+      "children": [
+        {
+          "id": "pf-board",
+          "type": "block",
+          "size": {
+            "px": 300
+          },
+          "radius": 10,
+          "background": "surface",
+          "border": {
+            "width": 1,
+            "color": "border"
+          },
+          "content": {
+            "mod": "paper-factory",
+            "props": {
+              "part": "board"
+            }
+          }
+        },
+        {
+          "id": "pf-tabs",
+          "type": "block",
+          "size": {
+            "px": 42
+          },
+          "window_drag": true,
+          "content": {
+            "mod": "tabs"
+          }
+        },
+        {
+          "id": "pf-terminals",
+          "type": "block",
+          "size": {
+            "weight": 1
+          },
+          "content": {
+            "tab": "active",
+            "pane": {
+              "gap": 8,
+              "radius": 10,
+              "background": "background",
+              "lone": true,
+              "border": {
+                "width": 1,
+                "color": "border"
+              },
+              "focus": {
+                "width": 1,
+                "color": "accent"
+              },
+              "header": {
+                "content": {
+                  "mod": "pane"
+                },
+                "height": 30,
+                "position": "top",
+                "reveal": "always"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "pf-right",
+      "type": "column",
+      "size": {
+        "weight": 38
+      },
+      "gap": 8,
+      "min": 320,
+      "children": [
+        {
+          "id": "pf-links",
+          "type": "block",
+          "size": {
+            "px": 96
+          },
+          "radius": 10,
+          "background": "surface",
+          "border": {
+            "width": 1,
+            "color": "border"
+          },
+          "content": {
+            "mod": "paper-factory",
+            "props": {
+              "part": "links"
+            }
+          }
+        },
+        {
+          "id": "pf-preview",
+          "type": "block",
+          "size": {
+            "weight": 1
+          },
+          "radius": 10,
+          "background": "surface",
+          "border": {
+            "width": 1,
+            "color": "border"
+          },
+          "content": {
+            "mod": "paper-factory",
+            "props": {
+              "part": "preview"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
