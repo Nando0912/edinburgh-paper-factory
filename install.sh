@@ -88,7 +88,7 @@ git -C "$PO_DIR" -c advice.detachedHead=false checkout --quiet "$PO_SHA" || die 
 log "Installing Python packages (paper-orchestra, markitdown[all], streamlit)"
 # markitdown[all] 0.1.9 pins a pre-release Azure SDK; naming it lets uv/pip accept that one pre-release.
 set -- -r "$PO_DIR/requirements.txt" "markitdown[all]>=0.1.9" "azure-ai-contentunderstanding>=1.2.0b1" \
-  "streamlit>=1.67" "httpx>=0.27" \
+  "streamlit>=1.67" "httpx>=0.27" "pypdfium2>=4.30" \
   "openai>=1.40" "python-dotenv>=1.0"
 if have uv; then
   uv pip install --quiet --python "$PY" "$@"
@@ -101,7 +101,6 @@ PYTHONPATH="$ROOT" "$PY" -m app.orchestrator check-vendor || die "paper-orchestr
 # 4. Tools the pipeline calls
 sh "$ROOT/bin/install-gentle-shell.sh" "$ROOT" || warn "Gentle Shell setup skipped; ELM calls will use the OpenAI SDK."
 have latexmk || warn "latexmk not found: install TeX Live (texlive-full) or MacTeX to compile papers."
-have pdftoppm || warn "pdftoppm not found: install poppler-utils for the live PDF preview."
 
 # 5. herdr-app desktop layout + mod
 install_desktop

@@ -11,6 +11,7 @@ dependencies = [
   "markitdown[all]>=0.1.9",
   "azure-ai-contentunderstanding>=1.2.0b1",
   "streamlit>=1.67",
+  "pypdfium2>=4.30",
 ]
 
 [project.optional-dependencies]

@@ -313,17 +313,30 @@ SECTIONS = [("Introduction", "sec:intro", "INTRODUCTION"), ("Related Work", "sec
 
 
 def _pick_bst(template_dir: Path) -> str | None:
-    """Root-level .bst first, else the shallowest one (copied to the root so BibTeX finds it)."""
+    """Root-level .bst first, else the shallowest one. Every nested .bst is copied to the root.
+
+    Some classes choose their style themselves (Springer's sn-jnl picks sn-mathphys-num.bst,
+    which its kit keeps in bst/), so BibTeX must find all of them, not only the one we pick.
+    """
     found = sorted(template_dir.rglob("*.bst"), key=lambda p: (len(p.relative_to(template_dir).parts), p.name))
     if not found:
         return None
-    best = found[0]
-    if best.parent != template_dir:
-        shutil.copy2(best, template_dir / best.name)
-    return best.stem
+    for bst in found:
+        if bst.parent != template_dir and not (template_dir / bst.name).exists():
+            shutil.copy2(bst, template_dir / bst.name)
+    return found[0].stem
 
 
-def make_skeleton(original: str, bst: str | None) -> str:
+def _kit_sets_bibstyle(template_dir: Path) -> bool:
+    """True when a kit .sty already calls \\bibliographystyle (e.g. acl.sty): a second call breaks BibTeX."""
+    for sty in template_dir.glob("*.sty"):
+        for line in sty.read_text(errors="ignore").splitlines():
+            if "\\bibliographystyle{" in line.split("%", 1)[0]:
+                return True
+    return False
+
+
+def make_skeleton(original: str, bst: str | None, *, kit_sets_style: bool = False) -> str:
     """Keep a venue kit's preamble; replace its body with PaperOrchestra's skeleton.
 
     paper-orchestra's own templates (templates/<venue>/template.tex) are a preamble plus empty
@@ -349,7 +362,7 @@ def make_skeleton(original: str, bst: str | None) -> str:
         lines += [f"\\section{{{title}}}", f"\\label{{{label}}}", f"%%%%%%%%% {marker} %%%%%%%%%",
                   f"{title} here.", f"%%%%%%%%% {marker} %%%%%%%%%", ""]
     lines += ["%%%%%%%%% REFERENCES %%%%%%%%%"]
-    if not springer:
+    if not springer and not kit_sets_style:
         lines += [f"\\bibliographystyle{{{bst or 'plain'}}}"]
     lines += ["\\bibliography{references}", "%%%%%%%%% REFERENCES %%%%%%%%%", "",
               "%%%%%%%%% Appendix %%%%%%%%%", "% If you want to add appendix, uncomment the following lines:",
@@ -387,7 +400,8 @@ def install_template(ws: Workspace, *, venue: dict | None = None, zip_path: Path
         original = ws.template_dir / "template_original.tex"
         (ws.template_dir / rel).rename(original)
         bst = _pick_bst(ws.template_dir)
-        (ws.template_dir / "template.tex").write_text(make_skeleton(original.read_text(errors="ignore"), bst))
+        (ws.template_dir / "template.tex").write_text(make_skeleton(original.read_text(errors="ignore"), bst,
+                                                                         kit_sets_style=_kit_sets_bibstyle(ws.template_dir)))
     bib = ws.template_dir / "references.bib"
     if not bib.exists():
         bib.write_text("% Filled by PaperOrchestra's literature review stage\n")

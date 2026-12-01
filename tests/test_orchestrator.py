@@ -334,3 +334,37 @@ def test_download_image_refuses_redirect_away_from_https(tmp_path: Path):
     with pytest.raises(hooks.HookError, match="https"):
         hooks.download_image("https://cdn.example/fig.png", tmp_path / "f.png", client=client)
     assert not (tmp_path / "f.png").exists()
+
+
+def _pdf(path: Path, pages: int) -> Path:
+    import pypdfium2 as pdfium
+    doc = pdfium.PdfDocument.new()
+    for _ in range(pages):
+        doc.new_page(612, 792)
+    doc.save(str(path))
+    return path
+
+
+def test_preview_renders_pages_without_poppler(tmp_path: Path, monkeypatch):
+    monkeypatch.setattr(hooks.shutil, "which", lambda name: None)  # no pdftoppm anywhere
+    pages = hooks.render_preview(_pdf(tmp_path / "paper.pdf", 3), tmp_path / "preview")
+    assert [p.name for p in pages] == ["page-001.png", "page-002.png", "page-003.png"]
+    assert pages[0].read_bytes()[:4] == b"\x89PNG"
+    index = json.loads((tmp_path / "preview" / "index.json").read_text())
+    assert index["pages"] == ["page-001.png", "page-002.png", "page-003.png"]
+
+
+def test_preview_respects_max_pages_and_replaces_old_pages(tmp_path: Path):
+    out = tmp_path / "preview"
+    out.mkdir()
+    (out / "page-099.png").write_bytes(b"old")
+    pages = hooks.render_preview(_pdf(tmp_path / "paper.pdf", 5), out, max_pages=2)
+    assert [p.name for p in pages] == ["page-001.png", "page-002.png"]
+    assert not (out / "page-099.png").exists()
+
+
+def test_preview_of_a_broken_pdf_is_a_hook_error(tmp_path: Path):
+    bad = tmp_path / "broken.pdf"
+    bad.write_bytes(b"not a pdf")
+    with pytest.raises(hooks.HookError, match="preview"):
+        hooks.render_preview(bad, tmp_path / "preview")

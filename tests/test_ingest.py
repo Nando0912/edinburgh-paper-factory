@@ -217,3 +217,36 @@ def test_experimental_log_accepts_powerpoint(tmp_path: Path):
                                                  converter=lambda p: "| acc | 0.9 |")
     assert skipped == []
     assert "| acc | 0.9 |" in out.read_text()
+
+
+def test_every_nested_bst_is_copied_to_the_template_root(tmp_path):
+    """Springer's class picks sn-mathphys-num.bst itself; it lives in the kit's bst/ folder."""
+    (tmp_path / "bst").mkdir()
+    (tmp_path / "bst" / "sn-mathphys-num.bst").write_text("% num")
+    (tmp_path / "bst" / "sn-apacite.bst").write_text("% apa")
+    ingest._pick_bst(tmp_path)
+    assert (tmp_path / "sn-mathphys-num.bst").read_text() == "% num"
+    assert (tmp_path / "sn-apacite.bst").exists()
+
+
+def test_root_bst_is_never_overwritten_by_a_nested_copy(tmp_path):
+    (tmp_path / "IEEEtran.bst").write_text("% root")
+    (tmp_path / "bibtex").mkdir()
+    (tmp_path / "bibtex" / "IEEEtran.bst").write_text("% nested")
+    assert ingest._pick_bst(tmp_path) == "IEEEtran"
+    assert (tmp_path / "IEEEtran.bst").read_text() == "% root"
+
+
+def test_skeleton_omits_bibliographystyle_when_the_kit_style_sets_it():
+    """acl.sty already calls \\bibliographystyle; a second one makes BibTeX fail."""
+    original = "\\documentclass{article}\n\\usepackage{acl}\n\\begin{document}\nx\n\\end{document}\n"
+    tex = ingest.make_skeleton(original, "acl_natbib", kit_sets_style=True)
+    assert "\\bibliographystyle" not in tex and "\\bibliography{references}" in tex
+    assert "\\bibliographystyle{acl_natbib}" in ingest.make_skeleton(original, "acl_natbib")
+
+
+def test_kit_sets_style_detects_uncommented_calls_only(tmp_path):
+    (tmp_path / "acl.sty").write_text("% \\bibliographystyle{x}\n\\bibliographystyle{acl_natbib}\n")
+    assert ingest._kit_sets_bibstyle(tmp_path)
+    (tmp_path / "acl.sty").write_text("% \\bibliographystyle{x}\n")
+    assert not ingest._kit_sets_bibstyle(tmp_path)

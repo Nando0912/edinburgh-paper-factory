@@ -326,15 +326,28 @@ def mirror_preview(pages: list[Path], pdf: Path, *, app_home: Path | None = None
 
 
 def render_preview(pdf: Path, preview_dir: Path, dpi: int = 80, max_pages: int = 30) -> list[Path]:
-    """PNG pages for the herdr-app preview block (``pdftoppm`` from poppler)."""
-    if not shutil.which("pdftoppm"):
-        raise HookError("pdftoppm is not installed (poppler-utils); the preview stays empty.")
+    """PNG pages (``page-001.png`` ...) for the previews, rendered with pypdfium2 (no system tools)."""
+    try:
+        import pypdfium2 as pdfium
+    except ImportError as exc:
+        raise HookError("pypdfium2 is not installed (run install.sh); the preview stays empty.") from exc
+    try:
+        doc = pdfium.PdfDocument(str(pdf))
+    except (pdfium.PdfiumError, OSError) as exc:
+        raise HookError(f"Could not open the PDF for the preview: {exc}") from exc
     if preview_dir.exists():
         shutil.rmtree(preview_dir)
     preview_dir.mkdir(parents=True)
-    subprocess.run(["pdftoppm", "-png", "-r", str(dpi), "-l", str(max_pages), str(pdf),
-                    str(preview_dir / "page")], check=True, capture_output=True, timeout=300)
-    pages = sorted(preview_dir.glob("page-*.png"))
+    pages: list[Path] = []
+    try:
+        for i in range(min(len(doc), max_pages)):
+            out = preview_dir / f"page-{i + 1:03d}.png"
+            doc[i].render(scale=dpi / 72).to_pil().save(out)
+            pages.append(out)
+    except (pdfium.PdfiumError, OSError) as exc:
+        raise HookError(f"Could not render the preview: {exc}") from exc
+    finally:
+        doc.close()
     (preview_dir / "index.json").write_text(json.dumps({"pages": [p.name for p in pages],
                                                         "pdf": str(pdf), "updated": int(time.time())}))
     return pages
